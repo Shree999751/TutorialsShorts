@@ -99,8 +99,30 @@
     .top-bar {
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
+      gap: 12px;
       margin-bottom: 18px;
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-default);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
     }
 
     .badge {
@@ -1294,6 +1316,114 @@
         bottom: 16px;
       }
     }
+
+    /* ─── LIGHT MODE ─── */
+    [data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-card-inner: #f1f5f9;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --border-default: rgba(15, 23, 42, 0.12);
+      --border-hover: rgba(15, 23, 42, 0.24);
+      --blue-active-bg: rgba(37, 99, 235, 0.1);
+      --blue-active-border: #2563eb;
+      --purple-active-bg: rgba(124, 58, 237, 0.1);
+      --purple-active-border: #7c3aed;
+    }
+
+    [data-theme="light"] body::before {
+      background: radial-gradient(ellipse at center, rgba(37, 99, 235, 0.08) 0%, rgba(124, 58, 237, 0.04) 45%, transparent 72%);
+    }
+
+    [data-theme="light"] .badge {
+      background: #ffffff;
+      border-color: var(--border-default);
+    }
+
+    [data-theme="light"] .hero-title span { color: #475569; }
+
+    [data-theme="light"] .card,
+    [data-theme="light"] .feature-card {
+      background: #ffffff;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    [data-theme="light"] .source-tabs,
+    [data-theme="light"] .url-input,
+    [data-theme="light"] .dropzone,
+    [data-theme="light"] .meta-preview,
+    [data-theme="light"] .progress-box,
+    [data-theme="light"] .active-summary,
+    [data-theme="light"] .history-item,
+    [data-theme="light"] .health-pill {
+      background: #f1f5f9;
+    }
+
+    [data-theme="light"] .tab-btn.active {
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+
+    [data-theme="light"] .paste-btn,
+    [data-theme="light"] .btn-sm {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    [data-theme="light"] .paste-btn:hover,
+    [data-theme="light"] .btn-sm:hover {
+      background: #cbd5e1;
+    }
+
+    [data-theme="light"] .btn-sm.primary,
+    [data-theme="light"] .generate-btn {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    [data-theme="light"] .generate-btn:hover:not(:disabled) {
+      background: #1d4ed8;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+    }
+
+    [data-theme="light"] .dur-time,
+    [data-theme="light"] .style-name,
+    [data-theme="light"] .pill-btn.active,
+    [data-theme="light"] .feed-step-title,
+    [data-theme="light"] .feed-end-title {
+      color: #0f172a;
+    }
+
+    [data-theme="light"] .empty-state-icon { background: #e2e8f0; }
+
+    [data-theme="light"] .progress-track,
+    [data-theme="light"] .feed-bar-track {
+      background: rgba(15, 23, 42, 0.12);
+    }
+
+    [data-theme="light"] .toast {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.15);
+    }
+
+    [data-theme="light"] .toast.error { color: #b91c1c; }
+    [data-theme="light"] .toast.success { color: #15803d; }
+
+    [data-theme="light"] .feed-view { background: #f1f5f9; }
+    [data-theme="light"] .feed-topbar { background: rgba(255, 255, 255, 0.94); }
+    [data-theme="light"] .feed-phone.embed-mode {
+      background: #ffffff;
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.12);
+    }
+    [data-theme="light"] .feed-pill {
+      background: #e2e8f0;
+      border-color: var(--border-default);
+      color: #0f172a;
+    }
   </style>
 </head>
 
@@ -1308,6 +1438,9 @@
         </svg>
         Tutorial Shorts Repurposer
       </div>
+      <button type="button" class="theme-btn" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle color theme">
+        <span id="theme-label">Light Mode</span>
+      </button>
     </div>
 
     <section class="hero">
@@ -2427,6 +2560,20 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       })[s]);
     }
+
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      const lbl = document.getElementById('theme-label');
+      if (lbl) lbl.textContent = theme === 'light' ? 'Dark Mode' : 'Light Mode';
+    }
+
+    function toggleTheme() {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      localStorage.setItem('ts_theme', next);
+      applyTheme(next);
+    }
+
+    applyTheme(localStorage.getItem('ts_theme') || 'dark');
 
     document.addEventListener('DOMContentLoaded', () => {
       checkHealth();
