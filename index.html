@@ -1217,7 +1217,7 @@
     }
 
     .feed-slide {
-      height: calc(100dvh - 56px);
+      height: 100%;
       scroll-snap-align: start;
       scroll-snap-stop: always;
       contain: layout style;
@@ -1382,7 +1382,7 @@
 
       .feed-phone {
         width: 100vw;
-        height: calc(100dvh - 56px);
+        height: 100%;
         aspect-ratio: auto;
         max-width: 100vw;
         max-height: none;
@@ -2305,7 +2305,7 @@
       fetch(apiUrl(`/api/jobs/${jobId}/reels/${idx}/prefetch`), { method: 'POST' }).catch(() => { });
       slot.innerHTML = `
       <div class="clip-loading-pill">Loading Part ${idx}...</div>
-      <video class="clip-video" src="${clipUrl}" playsinline preload="auto"></video>
+      <video class="clip-video" src="${clipUrl}" playsinline webkit-playsinline preload="auto"></video>
     `;
       const vid = slot.querySelector('video');
       activeClipVideo = vid;
@@ -2315,12 +2315,26 @@
       vid.muted = state.muted || false;
       if (muteBtn) muteBtn.textContent = vid.muted ? 'Unmute' : 'Mute';
 
+      vid.addEventListener('play', () => {
+        if (activeClipVideo === vid && playBtn) playBtn.textContent = 'Pause';
+      });
+      vid.addEventListener('pause', () => {
+        if (activeClipVideo === vid && playBtn && !vid.ended) playBtn.textContent = 'Play';
+      });
+
       vid.addEventListener('loadeddata', () => {
         if (!slide.isConnected || activeClipVideo !== vid) return;
         if (loadingPill) loadingPill.remove();
         vid.playbackRate = state.playbackRate;
-        vid.play().catch(() => { });
-        if (playBtn) playBtn.textContent = vid.paused ? 'Play' : 'Pause';
+        vid.play().catch(() => {
+          // Mobile browsers block unmuted autoplay; fall back to muted autoplay so scroll stays live
+          vid.muted = true;
+          state.muted = true;
+          if (muteBtn) muteBtn.textContent = 'Unmute';
+          vid.play().catch(() => {
+            if (playBtn) playBtn.textContent = 'Play';
+          });
+        });
         // Prefetch next part quietly for instant scroll
         if (idx < total) {
           fetch(apiUrl(`/api/jobs/${jobId}/reels/${idx + 1}/clip`)).catch(() => { });
@@ -2602,7 +2616,7 @@
                  <span class="short-timer">0:00 / ${fmtSec(reel.duration)}</span>
                </div>
              </div>`
-          : `<video src="${apiUrl(reel.video_url)}" playsinline loop controls preload="metadata"></video>`}
+          : `<video src="${apiUrl(reel.video_url)}" playsinline webkit-playsinline loop controls preload="metadata"></video>`}
         ${isEmbed ? '' : `
         <div class="feed-actions-float">
           <button type="button" class="btn-sm btn-ctrl short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
