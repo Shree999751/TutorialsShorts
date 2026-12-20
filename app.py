@@ -91,7 +91,7 @@ async def serve_frontend():
         _INDEX_CACHE = (mtime, index_file.read_text(encoding="utf-8"))
     return HTMLResponse(
         content=_INDEX_CACHE[1],
-        headers={"Cache-Control": "public, max-age=60"},
+        headers={"Cache-Control": "no-cache"},
     )
 
 

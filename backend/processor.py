@@ -115,13 +115,13 @@ async def fetch_youtube_oembed(url: str) -> dict:
 
     def _fetch() -> dict:
         oembed_url = f"https://www.youtube.com/oembed?url={urllib.parse.quote(canonical)}&format=json"
-        with urllib.request.urlopen(oembed_url, timeout=8) as resp:
+        with urllib.request.urlopen(oembed_url, timeout=4) as resp:
             oe = json.loads(resp.read().decode("utf-8", errors="replace"))
         duration = 1800.0  # shortcut: default 30m if watch page omits lengthSeconds
         chapters: list[dict] = []
         try:
-            req = urllib.request.Request(canonical, headers={"User-Agent": "Mozilla/5.0"})
-            html = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", errors="replace")
+            req = urllib.request.Request(canonical, headers={"User-Agent": "Mozilla/5.0", "Range": "bytes=0-650000"})
+            html = urllib.request.urlopen(req, timeout=3).read().decode("utf-8", errors="replace")
             m = re.search(r'"lengthSeconds":"(\d+)"', html)
             if m:
                 duration = float(m.group(1))

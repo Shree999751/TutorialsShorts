@@ -1875,7 +1875,7 @@
       activeJobId: null,
       eventSource: null,
       playbackRate: 1,
-      preferEmbed: false,
+      preferEmbed: window.location.protocol !== 'file:' && !['127.0.0.1', 'localhost'].includes(window.location.hostname),
     };
 
     function cyclePlaybackSpeed() {
@@ -2227,9 +2227,24 @@
             onReady: (ev) => {
               ev.target.seekTo(start, true);
               ev.target.setPlaybackRate(state.playbackRate);
+              if (state.muted) {
+                ev.target.mute();
+                if (muteBtn) muteBtn.textContent = 'Unmute';
+              }
               ev.target.playVideo();
               if (playBtn) playBtn.textContent = 'Pause';
               startPolling();
+              setTimeout(() => {
+                if (activeYtPlayer === ev.target && typeof ev.target.getPlayerState === 'function') {
+                  const st = ev.target.getPlayerState();
+                  if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+                    ev.target.mute();
+                    state.muted = true;
+                    if (muteBtn) muteBtn.textContent = 'Unmute';
+                    ev.target.playVideo();
+                  }
+                }
+              }, 900);
             },
             onStateChange: (ev) => {
               if (ev.data === YT.PlayerState.ENDED) {
@@ -2732,9 +2747,7 @@
       try {
         const res = await fetch(apiUrl('/api/health'));
         const data = await res.json();
-        if (data.is_cloud && !data.cookies_configured) {
-          state.preferEmbed = true;
-        }
+        state.preferEmbed = Boolean(data.is_cloud && !data.cookies_configured);
         if (data.cookies_configured) {
           const cb = document.getElementById('cookies-btn');
           if (cb) cb.textContent = 'cookies.txt Loaded';
