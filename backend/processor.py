@@ -1,0 +1,723 @@
+import asyncio
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass, asdict
+from pathlib import Path
+from typing import Callable, Optional
+
+
+@dataclass
+class SegmentPlan:
+    index: int
+    total: int
+    title: str
+    start: float
+    duration: float
+    cues: list[dict]
+
+
+def check_dependencies() -> dict:
+    """Verify ffmpeg, ffprobe, and yt-dlp availability."""
+    ffmpeg_path = shutil.which("ffmpeg")
+    ffprobe_path = shutil.which("ffprobe")
+    ytdlp_path = shutil.which("yt-dlp")
+    if not ytdlp_path:
+        # Check inside current python venv Scripts
+        import sys
+        venv_ytdlp = Path(sys.executable).parent / "yt-dlp.exe"
+        if venv_ytdlp.exists():
+            ytdlp_path = str(venv_ytdlp)
+    return {
+        "ffmpeg": bool(ffmpeg_path),
+        "ffprobe": bool(ffprobe_path),
+        "yt_dlp": bool(ytdlp_path),
+        "ffmpeg_path": ffmpeg_path,
+        "ffprobe_path": ffprobe_path,
+        "ytdlp_path": ytdlp_path,
+    }
+
+
+def _get_ytdlp_cmd() -> list[str]:
+    import sys
+    venv_ytdlp = Path(sys.executable).parent / "yt-dlp.exe"
+    if venv_ytdlp.exists():
+        base = [str(venv_ytdlp)]
+    elif shutil.which("yt-dlp"):
+        base = ["yt-dlp"]
+    else:
+        base = [sys.executable, "-m", "yt_dlp"]
+
+    if shutil.which("node"):
+        base.extend(["--js-runtimes", "node", "--remote-components", "ejs:github"])
+
+    cookies_file = Path(__file__).resolve().parent.parent / "cookies.txt"
+    if cookies_file.exists():
+        base.extend(["--cookies", str(cookies_file)])
+    return base
+
+
+def extract_youtube_id(url: str) -> Optional[str]:
+    from urllib.parse import parse_qs, urlparse
+
+    raw = url.strip()
+    if not raw.startswith(("http://", "https://")):
+        raw = "https://" + raw
+    parsed = urlparse(raw)
+    host = (parsed.hostname or "").lower()
+    if host not in {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}:
+        return None
+    if host == "youtu.be":
+        vid = parsed.path.lstrip("/").split("/")[0]
+        return vid if re.fullmatch(r"[a-zA-Z0-9_-]{11}", vid) else None
+    qs_v = parse_qs(parsed.query).get("v", [])
+    if qs_v and re.fullmatch(r"[a-zA-Z0-9_-]{11}", qs_v[0]):
+        return qs_v[0]
+    m = re.match(r"^/(?:shorts|embed|live)/([a-zA-Z0-9_-]{11})(?:[/?#]|$)", parsed.path)
+    return m.group(1) if m else None
+
+
+def normalize_youtube_url(url: str) -> Optional[str]:
+    """Validate and extract YouTube video ID, returning canonical watch URL."""
+    vid = extract_youtube_id(url)
+    return f"https://www.youtube.com/watch?v={vid}" if vid else None
+
+
+async def run_subprocess(cmd: list[str], cwd: Optional[str] = None) -> tuple[int, str, str]:
+    """Run a subprocess asynchronously without blocking the event loop."""
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        cwd=cwd,
+    )
+    stdout, stderr = await proc.communicate()
+    return (
+        proc.returncode or 0,
+        stdout.decode("utf-8", errors="replace"),
+        stderr.decode("utf-8", errors="replace"),
+    )
+
+
+async def fetch_youtube_oembed(url: str) -> dict:
+    """Fast metadata + duration + chapters via YouTube oEmbed & watch page (<1s)."""
+    import urllib.request
+    import urllib.parse
+
+    vid = extract_youtube_id(url)
+    if not vid:
+        raise ValueError("Invalid YouTube URL.")
+    canonical = f"https://www.youtube.com/watch?v={vid}"
+
+    def _fetch() -> dict:
+        oembed_url = f"https://www.youtube.com/oembed?url={urllib.parse.quote(canonical)}&format=json"
+        with urllib.request.urlopen(oembed_url, timeout=8) as resp:
+            oe = json.loads(resp.read().decode("utf-8", errors="replace"))
+        duration = 1800.0  # shortcut: default 30m if watch page omits lengthSeconds
+        chapters: list[dict] = []
+        try:
+            req = urllib.request.Request(canonical, headers={"User-Agent": "Mozilla/5.0"})
+            html = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", errors="replace")
+            m = re.search(r'"lengthSeconds":"(\d+)"', html)
+            if m:
+                duration = float(m.group(1))
+            ch_matches = re.findall(
+                r'"chapterRenderer":\{"title":\{"simpleText":"([^"]+)"\},"timeRangeStartMillis":(\d+)',
+                html,
+            )
+            for idx, (ch_title, ms_str) in enumerate(ch_matches[:60]):
+                start_s = int(ms_str) / 1000.0
+                end_s = int(ch_matches[idx + 1][1]) / 1000.0 if idx + 1 < len(ch_matches) else duration
+                chapters.append({"title": ch_title, "start_time": start_s, "end_time": end_s})
+        except Exception:
+            pass
+        return {
+            "source": "youtube",
+            "url": canonical,
+            "id": vid,
+            "title": oe.get("title") or "YouTube Tutorial",
+            "uploader": oe.get("author_name") or "YouTube Creator",
+            "duration": duration,
+            "thumbnail": oe.get("thumbnail_url") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+            "chapters": chapters,
+            "has_captions": False,
+        }
+
+    return await asyncio.to_thread(_fetch)
+
+
+async def inspect_youtube(url: str) -> dict:
+    """Fetch YouTube metadata and chapters quickly using yt-dlp."""
+    canonical = normalize_youtube_url(url)
+    if not canonical:
+        raise ValueError("Invalid YouTube URL. Please provide a valid youtube.com or youtu.be link.")
+
+    cmd = _get_ytdlp_cmd() + [
+        "--dump-single-json",
+        "--no-playlist",
+        "--skip-download",
+        "--no-warnings",
+        canonical,
+    ]
+    code, out, err = await run_subprocess(cmd)
+    if code != 0 or not out.strip():
+        if "not a bot" in err.lower() or "sign in" in err.lower():
+            cookies_path = Path(__file__).resolve().parent.parent / "cookies.txt"
+            raise RuntimeError(
+                f"YouTube requires authentication on this network. Export your YouTube cookies to {cookies_path} and retry, or use Upload Video."
+            )
+        raise RuntimeError(f"Could not inspect YouTube video: {err.strip() or 'Unknown error'}")
+
+    data = json.loads(out)
+    chapters = [
+        {
+            "title": ch.get("title") or f"Step {idx + 1}",
+            "start_time": float(ch.get("start_time", 0)),
+            "end_time": float(ch.get("end_time", 0)),
+        }
+        for idx, ch in enumerate(data.get("chapters") or [])
+    ]
+
+    return {
+        "source": "youtube",
+        "url": canonical,
+        "id": data.get("id"),
+        "title": data.get("title") or "Untitled Tutorial",
+        "uploader": data.get("uploader") or data.get("channel") or "YouTube Creator",
+        "duration": float(data.get("duration") or 0),
+        "thumbnail": data.get("thumbnail") or f"https://i.ytimg.com/vi/{data.get('id')}/hqdefault.jpg",
+        "chapters": chapters,
+        "has_captions": bool(data.get("subtitles") or data.get("automatic_captions")),
+    }
+
+
+async def inspect_video_file(file_path: Path, original_name: str) -> dict:
+    """Inspect a local video file using ffprobe."""
+    cmd = [
+        "ffprobe",
+        "-v", "quiet",
+        "-print_format", "json",
+        "-show_format",
+        "-show_streams",
+        str(file_path),
+    ]
+    code, out, err = await run_subprocess(cmd)
+    if code != 0 or not out.strip():
+        raise RuntimeError(f"Failed to read video metadata: {err.strip()}")
+
+    data = json.loads(out)
+    fmt = data.get("format", {})
+    duration = float(fmt.get("duration") or 0)
+    video_stream = next((s for s in data.get("streams", []) if s.get("codec_type") == "video"), {})
+
+    return {
+        "source": "upload",
+        "title": Path(original_name).stem.replace("_", " ").replace("-", " ").title(),
+        "uploader": "Local Upload",
+        "duration": duration,
+        "width": int(video_stream.get("width") or 1920),
+        "height": int(video_stream.get("height") or 1080),
+        "thumbnail": None,
+        "chapters": [],
+        "has_captions": False,
+    }
+
+
+async def create_sample_tutorial(output_path: Path) -> dict:
+    """Generate a crisp 36-second 16:9 multi-step tutorial sample video with FFmpeg."""
+    if not output_path.exists():
+        # 1280x720 36s video with 3 distinct color/step sections and clean audio tone
+        filter_complex = (
+            "color=c=#0f172a:s=1280x720:d=12[v0];"
+            "color=c=#1e1b4b:s=1280x720:d=12[v1];"
+            "color=c=#064e3b:s=1280x720:d=12[v2];"
+            "[v0]drawbox=x=140:y=110:w=1000:h=500:color=white@0.06:t=fill,"
+            "drawtext=text='STEP 1 - PROJECT SETUP':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=(h-text_h)/2-30,"
+            "drawtext=text='Initialize FastAPI & FFmpeg pipeline':fontcolor=#93c5fd:fontsize=26:x=(w-text_w)/2:y=(h-text_h)/2+35[s0];"
+            "[v1]drawbox=x=140:y=110:w=1000x500:w=1000:h=500:color=white@0.06:t=fill,"
+            "drawtext=text='STEP 2 - AUTO REFRAME 9\\:16':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=(h-text_h)/2-30,"
+            "drawtext=text='Center crop speaker & screen share':fontcolor=#c4b5fd:fontsize=26:x=(w-text_w)/2:y=(h-text_h)/2+35[s1];"
+            "[v2]drawbox=x=140:y=110:w=1000:h=500:color=white@0.06:t=fill,"
+            "drawtext=text='STEP 3 - SYNC CAPTIONS':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=(h-text_h)/2-30,"
+            "drawtext=text='Burn dynamic subtitles & export':fontcolor=#6ee7b7:fontsize=26:x=(w-text_w)/2:y=(h-text_h)/2+35[s2];"
+            "[s0][s1][s2]concat=n=3:v=1:a=0[vout]"
+        )
+        # Note: fix drawbox typo in s1 if any; let's write clean filter_complex
+        filter_complex = (
+            "color=c=#0f172a:s=1280x720:d=12[v0];"
+            "color=c=#1e1b4b:s=1280x720:d=12[v1];"
+            "color=c=#064e3b:s=1280x720:d=12[v2];"
+            "[v0]drawbox=x=140:y=110:w=1000:h=500:color=white@0.06:t=fill,"
+            "drawtext=text='STEP 1 - PROJECT SETUP':fontcolor=white:fontsize=44:x=(w-text_w)/2:y=(h-text_h)/2-30,"
+            "drawtext=text='Initialize FastAPI & FFmpeg pipeline':fontcolor=#93c5fd:fontsize=26:x=(w-text_w)/2:y=(h-text_h)/2+35[s0];"
+            "[v1]drawbox=x=140:y=110:w=1000:h=500:color=white@0.06:t=fill,"
+            "drawtext=text='STEP 2 - AUTO REFRAME':fontcolor=white:fontsize=44:x=(w-text_w)/2:y=(h-text_h)/2-30,"
+            "drawtext=text='Smart 9\\:16 crop for vertical reels':fontcolor=#c4b5fd:fontsize=26:x=(w-text_w)/2:y=(h-text_h)/2+35[s1];"
+            "[v2]drawbox=x=140:y=110:w=1000:h=500:color=white@0.06:t=fill,"
+            "drawtext=text='STEP 3 - EXPORT SHORTS':fontcolor=white:fontsize=44:x=(w-text_w)/2:y=(h-text_h)/2-30,"
+            "drawtext=text='Dynamic captions & instant download':fontcolor=#6ee7b7:fontsize=26:x=(w-text_w)/2:y=(h-text_h)/2+35[s2];"
+            "[s0][s1][s2]concat=n=3:v=1:a=0[vout]"
+        )
+        cmd = [
+            "ffmpeg", "-y",
+            "-filter_complex", filter_complex,
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=36",
+            "-map", "[vout]",
+            "-map", "0:a" if False else "0:a?",
+        ]
+        # Cleanest way: pass sine as input 0, then filter_complex generates [vout]
+        cmd = [
+            "ffmpeg", "-y",
+            "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=44100:duration=36",
+            "-filter_complex", filter_complex,
+            "-map", "[vout]",
+            "-map", "0:a",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "96k",
+            "-af", "volume=0.05",
+            str(output_path),
+        ]
+        code, _, err = await run_subprocess(cmd)
+        if code != 0:
+            raise RuntimeError(f"Failed to generate sample tutorial: {err}")
+
+    return {
+        "source": "sample",
+        "title": "Build a Full-Stack AI Video Repurposer in 3 Steps",
+        "uploader": "Tutorial Shorts Demo",
+        "duration": 36.0,
+        "thumbnail": None,
+        "chapters": [
+            {"title": "Step 1: Project Setup", "start_time": 0.0, "end_time": 12.0},
+            {"title": "Step 2: Auto Reframe 9:16", "start_time": 12.0, "end_time": 24.0},
+            {"title": "Step 3: Export & Captions", "start_time": 24.0, "end_time": 36.0},
+        ],
+        "has_captions": True,
+    }
+
+
+def _parse_vtt_timestamp(ts: str) -> float:
+    parts = ts.strip().replace(",", ".").split(":")
+    if len(parts) == 3:
+        h, m, s = parts
+        return int(h) * 3600 + int(m) * 60 + float(s)
+    elif len(parts) == 2:
+        m, s = parts
+        return int(m) * 60 + float(s)
+    return 0.0
+
+
+def parse_vtt_file(vtt_path: Path) -> list[dict]:
+    """Parse WebVTT cues into [{start, end, text}]."""
+    if not vtt_path.exists():
+        return []
+    content = vtt_path.read_text(encoding="utf-8", errors="replace")
+    cues = []
+    blocks = re.split(r"\r?\n\r?\n", content)
+    for block in blocks:
+        lines = [l.strip() for l in block.splitlines() if l.strip()]
+        if not lines:
+            continue
+        time_line = next((l for l in lines if "-->" in l), None)
+        if not time_line:
+            continue
+        m = re.match(r"([\d:\.]+)\s*-->\s*([\d:\.]+)", time_line)
+        if not m:
+            continue
+        start = _parse_vtt_timestamp(m.group(1))
+        end = _parse_vtt_timestamp(m.group(2))
+        idx = lines.index(time_line)
+        raw_text = " ".join(lines[idx + 1:])
+        clean_text = re.sub(r"<[^>]+>", "", raw_text).strip()
+        if clean_text and end > start:
+            cues.append({"start": start, "end": end, "text": clean_text})
+    return cues
+
+
+def plan_segments(
+    total_duration: float,
+    target_duration: str,
+    chapters: Optional[list[dict]] = None,
+    transcript_cues: Optional[list[dict]] = None,
+) -> list[SegmentPlan]:
+    """Divide a tutorial into vertical reel segments."""
+    total_duration = max(total_duration, 5.0)
+    chapters = chapters or []
+    transcript_cues = transcript_cues or []
+
+    raw_segments: list[tuple[str, float, float]] = []
+
+    if target_duration == "full" and chapters:
+        for idx, ch in enumerate(chapters[:60]):
+            start = max(0.0, float(ch.get("start_time", 0)))
+            end = float(ch.get("end_time", 0)) or (
+                float(chapters[idx + 1]["start_time"]) if idx + 1 < len(chapters) else total_duration
+            )
+            dur = min(90.0, max(5.0, end - start))
+            raw_segments.append((ch.get("title") or f"Step {idx + 1}", start, dur))
+    else:
+        seg_len = 60.0 if target_duration == "full" else float(target_duration)
+        if total_duration <= seg_len:
+            raw_segments.append(("Full Tutorial Highlight", 0.0, total_duration))
+        else:
+            count = min(60, max(1, math.ceil(total_duration / seg_len)))
+            for i in range(count):
+                start = round(i * seg_len, 2)
+                dur = round(min(seg_len, total_duration - start), 2)
+                if dur < 3.0:
+                    continue
+                title = f"Part {i + 1}"
+                if chapters:
+                    matching = [c["title"] for c in chapters if c["start_time"] <= start + 2]
+                    if matching:
+                        title = matching[-1]
+                raw_segments.append((title, start, dur))
+
+    plans: list[SegmentPlan] = []
+    total = len(raw_segments)
+    for idx, (title, start, dur) in enumerate(raw_segments, start=1):
+        seg_end = start + dur
+        seg_cues = []
+        for c in transcript_cues:
+            if c["end"] > start and c["start"] < seg_end:
+                seg_cues.append({
+                    "start": max(0.0, round(c["start"] - start, 2)),
+                    "end": min(dur, round(c["end"] - start, 2)),
+                    "text": c["text"],
+                })
+        if not seg_cues:
+            # Generate crisp step-synced cues so captions are always dynamic & meaningful
+            chunk = dur / 3.0
+            seg_cues = [
+                {"start": 0.0, "end": round(chunk, 2), "text": f"{title}"},
+                {"start": round(chunk, 2), "end": round(chunk * 2, 2), "text": "Follow along step-by-step"},
+                {"start": round(chunk * 2, 2), "end": round(dur, 2), "text": f"Part {idx} of {total} complete"},
+            ]
+        plans.append(SegmentPlan(
+            index=idx,
+            total=total,
+            title=title,
+            start=start,
+            duration=dur,
+            cues=seg_cues,
+        ))
+
+    return plans
+
+
+def _fmt_ass_time(seconds: float) -> str:
+    seconds = max(0.0, seconds)
+    h = int(seconds // 3600)
+    m = int((seconds % 3600) // 60)
+    s = seconds % 60
+    return f"{h}:{m:02d}:{s:05.2f}"
+
+
+def _fmt_srt_time(seconds: float) -> str:
+    seconds = max(0.0, seconds)
+    h = int(seconds // 3600)
+    m = int((seconds % 3600) // 60)
+    s = int(seconds % 60)
+    ms = int(round((seconds - int(seconds)) * 1000))
+    if ms >= 1000:
+        ms = 999
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def write_captions(
+    segment: SegmentPlan,
+    style: str,
+    ass_path: Path,
+    srt_path: Path,
+) -> None:
+    """Write styled .ass and standard .srt caption files for a reel."""
+    # SRT
+    srt_lines = []
+    for i, cue in enumerate(segment.cues, start=1):
+        srt_lines.append(f"{i}")
+        srt_lines.append(f"{_fmt_srt_time(cue['start'])} --> {_fmt_srt_time(cue['end'])}")
+        srt_lines.append(cue["text"])
+        srt_lines.append("")
+    srt_path.write_text("\n".join(srt_lines), encoding="utf-8")
+
+    # ASS Styles (720x1280 vertical canvas)
+    if style == "hormozi":
+        cap_style = "Style: Caption,Arial,44,&H0000D7FF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,180,1"
+        badge_style = "Style: Badge,Arial,26,&H00FFFFFF,&H000000FF,&H00000000,&H99000000,-1,0,0,0,100,100,0,0,3,2,0,8,30,30,90,1"
+    elif style == "minimalist":
+        cap_style = "Style: Caption,Arial,32,&H00FFFFFF,&H000000FF,&H00111111,&H99000000,0,0,0,0,100,100,0,0,3,2,0,2,40,40,150,1"
+        badge_style = "Style: Badge,Arial,22,&H00E4E4E7,&H000000FF,&H00000000,&H66000000,0,0,0,0,100,100,0,0,3,1,0,8,30,30,80,1"
+    else:  # cleantech
+        cap_style = "Style: Caption,Arial,36,&H00FFFFFF,&H000000FF,&H002A170F,&HAA0F172A,-1,0,0,0,100,100,0,0,3,2,0,2,40,40,165,1"
+        badge_style = "Style: Badge,Arial,24,&H00F6823B,&H000000FF,&H000F172A,&HCC0F172A,-1,0,0,0,100,100,0,0,3,2,0,8,30,30,85,1"
+
+    ass_header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 720
+PlayResY: 1280
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+{cap_style}
+{badge_style}
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    events = [
+        f"Dialogue: 1,{_fmt_ass_time(0)},{_fmt_ass_time(segment.duration)},Badge,,0,0,0,,STEP {segment.index}/{segment.total}: {segment.title.upper()}"
+    ]
+    for cue in segment.cues:
+        text = cue["text"].replace("\n", "\\N")
+        if style == "hormozi":
+            text = text.upper()
+        events.append(
+            f"Dialogue: 0,{_fmt_ass_time(cue['start'])},{_fmt_ass_time(cue['end'])},Caption,,0,0,0,,{text}"
+        )
+
+    ass_path.write_text(ass_header + "\n".join(events) + "\n", encoding="utf-8")
+
+
+async def download_youtube_subtitles(url: str, dest_dir: Path) -> list[dict]:
+    """Quickly fetch only English VTT subtitles without downloading video."""
+    out_template = str(dest_dir / "subs.%(ext)s")
+    cmd = _get_ytdlp_cmd() + [
+        "--skip-download",
+        "--write-auto-subs",
+        "--write-subs",
+        "--sub-lang", "en",
+        "--sub-format", "vtt",
+        "--no-playlist",
+        "--no-warnings",
+        "-o", out_template,
+        url,
+    ]
+    await run_subprocess(cmd)
+    vtt_files = list(dest_dir.glob("subs*.vtt"))
+    return parse_vtt_file(vtt_files[0]) if vtt_files else []
+
+
+_STREAM_URL_CACHE: dict[str, tuple[float, str]] = {}
+_URL_LOCKS: dict[str, asyncio.Lock] = {}
+_CLIP_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+async def _resolve_direct_url(url: str) -> Optional[str]:
+    now = time.time()
+    cached = _STREAM_URL_CACHE.get(url)
+    if cached and cached[0] > now:
+        return cached[1]
+    ulock = _URL_LOCKS.setdefault(url, asyncio.Lock())
+    async with ulock:
+        now = time.time()
+        cached = _STREAM_URL_CACHE.get(url)
+        if cached and cached[0] > now:
+            return cached[1]
+        g_cmd = _get_ytdlp_cmd() + [
+            "--no-playlist",
+            "--no-warnings",
+            "-f", "18/best[ext=mp4][height<=480]/best[height<=480]",
+            "-g",
+            url,
+        ]
+        code, out, _ = await asyncio.wait_for(run_subprocess(g_cmd), timeout=30)
+        direct_urls = [u.strip() for u in out.splitlines() if u.strip()]
+        if code == 0 and len(direct_urls) == 1:
+            _STREAM_URL_CACHE[url] = (now + 1200, direct_urls[0])
+            return direct_urls[0]
+    return None
+
+
+async def download_youtube_section(
+    url: str,
+    start: float,
+    end: float,
+    dest_path: Path,
+) -> Path:
+    """Download only a specific [start, end] clip from YouTube via cached direct stream seek."""
+    lock = _CLIP_LOCKS.setdefault(str(dest_path), asyncio.Lock())
+    async with lock:
+        if dest_path.exists() and dest_path.stat().st_size > 1000:
+            return dest_path
+
+        dur = max(1.0, end - start)
+        direct_url = await _resolve_direct_url(url)
+
+        if direct_url:
+            tmp_path = dest_path.with_suffix(".tmp.mp4")
+            ff_cmd = [
+                "ffmpeg", "-y",
+                "-ss", f"{start:.2f}",
+                "-t", f"{dur:.2f}",
+                "-i", direct_url,
+                "-c", "copy",
+                "-movflags", "+faststart",
+                str(tmp_path),
+            ]
+            fcode, _, _ = await asyncio.wait_for(run_subprocess(ff_cmd), timeout=60)
+            if fcode == 0 and tmp_path.exists() and tmp_path.stat().st_size > 1000:
+                tmp_path.replace(dest_path)
+                return dest_path
+            tmp_path.unlink(missing_ok=True)
+            _STREAM_URL_CACHE.pop(url, None)
+
+        # Fallback: yt-dlp --download-sections
+        out_template = str(dest_path.with_suffix(".%(ext)s"))
+        cmd = _get_ytdlp_cmd() + [
+            "--concurrent-fragments", "8",
+            "--http-chunk-size", "10M",
+            "--download-sections", f"*{start:.2f}-{end:.2f}",
+            "-f", "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480][ext=mp4]/best[height<=720]/best",
+            "--merge-output-format", "mp4",
+            "--no-playlist",
+            "-o", out_template,
+            url,
+        ]
+        code, _, err = await asyncio.wait_for(run_subprocess(cmd), timeout=90)
+        if code == 0 and dest_path.exists():
+            return dest_path
+        candidates = [p for p in dest_path.parent.glob(f"{dest_path.stem}.*") if p.suffix in {".mp4", ".mkv", ".webm"}]
+        if candidates:
+            return candidates[0]
+        raise RuntimeError(f"Section download failed: {err[-300:] or 'Timed out'}")
+
+
+async def download_youtube_video(
+    url: str,
+    dest_dir: Path,
+    progress_cb: Optional[Callable[[str, int], None]] = None,
+) -> tuple[Path, list[dict]]:
+    """Download YouTube video (max 720p mp4) + auto subtitles with concurrent fragments."""
+    video_path = dest_dir / "source.mp4"
+    if video_path.exists() and video_path.stat().st_size > 10000:
+        vtt_files = list(dest_dir.glob("source*.vtt"))
+        cues = parse_vtt_file(vtt_files[0]) if vtt_files else []
+        if progress_cb:
+            progress_cb("Using cached source video", 45)
+        return video_path, cues
+
+    out_template = str(dest_dir / "source.%(ext)s")
+    cmd = _get_ytdlp_cmd() + [
+        "--concurrent-fragments", "8",
+        "--http-chunk-size", "10M",
+        "--buffer-size", "16K",
+        "-f", "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best",
+        "--merge-output-format", "mp4",
+        "--write-auto-subs",
+        "--write-subs",
+        "--sub-lang", "en",
+        "--sub-format", "vtt",
+        "--no-playlist",
+        "--newline",
+        "-o", out_template,
+        url,
+    ]
+
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+
+    stream_idx = 0
+    last_pct = -1
+    assert proc.stdout is not None
+    while True:
+        line_bytes = await proc.stdout.readline()
+        if not line_bytes:
+            break
+        line = line_bytes.decode("utf-8", errors="replace").strip()
+        if "[download] Destination:" in line:
+            stream_idx += 1
+            last_pct = -1
+        elif "[Merger]" in line or "[ffmpeg]" in line or "Merging formats" in line:
+            if progress_cb:
+                progress_cb("Merging audio & video...", 44)
+            continue
+
+        m = re.search(r"(\d+(?:\.\d+)?)%", line)
+        if m and progress_cb:
+            pct = int(float(m.group(1)))
+            if pct >= last_pct + 5 or pct == 100:
+                last_pct = pct
+                if stream_idx <= 1:
+                    label = f"Downloading video stream ({pct}%)"
+                    overall = 10 + int(pct * 0.25)
+                else:
+                    label = f"Downloading audio stream ({pct}%)"
+                    overall = 35 + int(pct * 0.08)
+                progress_cb(label, min(43, overall))
+
+    code = await proc.wait()
+    if code != 0 or not video_path.exists():
+        candidates = [p for p in dest_dir.glob("source.*") if p.suffix in {".mp4", ".mkv", ".webm"}]
+        if not candidates:
+            raise RuntimeError("yt-dlp failed to download the video. The video may be private or restricted.")
+        video_path = candidates[0]
+
+    vtt_files = list(dest_dir.glob("source*.vtt"))
+    cues = parse_vtt_file(vtt_files[0]) if vtt_files else []
+    return video_path, cues
+
+
+async def render_reel(
+    source_path: Path,
+    segment: SegmentPlan,
+    style: str,
+    crop_mode: str,
+    captions_enabled: bool,
+    output_mp4: Path,
+    output_srt: Path,
+) -> None:
+    """Cut, 9:16 reframe, burn captions, and encode a vertical MP4 reel via FFmpeg."""
+    ass_path = output_mp4.with_suffix(".ass")
+    write_captions(segment, style, ass_path, output_srt)
+
+    # Fit full 16:9 tutorial inside 9:16 (720x1280) on 'center' so slides/code are never cropped
+    if crop_mode == "left":
+        vf_parts = [
+            "crop=min(iw\\,ih*9/16):ih:0:0",
+            "scale=720:1280:flags=fast_bilinear",
+        ]
+    elif crop_mode == "right":
+        vf_parts = [
+            "crop=min(iw\\,ih*9/16):ih:iw-min(iw\\,ih*9/16):0",
+            "scale=720:1280:flags=fast_bilinear",
+        ]
+    else:
+        vf_parts = [
+            "scale=720:1280:force_original_aspect_ratio=decrease:flags=fast_bilinear",
+            "pad=720:1280:(ow-iw)/2:(oh-ih)/2:#020617",
+        ]
+
+    if captions_enabled:
+        # Escape Windows drive colon and backslashes for FFmpeg filtergraph
+        escaped_ass = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
+        vf_parts.append(f"ass='{escaped_ass}'")
+
+    vf = ",".join(vf_parts)
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-ss", str(segment.start),
+        "-t", str(segment.duration),
+        "-i", str(source_path),
+        "-vf", vf,
+        "-c:v", "libx264",
+        "-preset", "ultrafast",
+        "-crf", "26",
+        "-threads", "0",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+        "-b:a", "96k",
+        "-movflags", "+faststart",
+        str(output_mp4),
+    ]
+    code, _, err = await run_subprocess(cmd)
+    if code != 0 or not output_mp4.exists():
+        raise RuntimeError(f"FFmpeg failed on segment {segment.index}: {err[-500:]}")

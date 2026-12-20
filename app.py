@@ -1,0 +1,388 @@
+import asyncio
+import json
+import re
+import shutil
+import uuid
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from pydantic import BaseModel
+
+from backend.job_manager import JobManager
+from backend.processor import (
+    SegmentPlan,
+    check_dependencies,
+    download_youtube_section,
+    fetch_youtube_oembed,
+    normalize_youtube_url,
+    render_reel,
+)
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path.home() / ".tutorial_shorts"
+JOBS_DIR = DATA_DIR / "jobs"
+UPLOADS_DIR = DATA_DIR / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+MAX_UPLOAD_BYTES = 500 * 1024 * 1024
+MAX_COOKIES_BYTES = 1024 * 1024
+VALID_DURATIONS = {"30", "60", "90", "full"}
+VALID_STYLES = {"minimalist", "hormozi", "cleantech"}
+VALID_CROPS = {"center", "left", "right"}
+
+
+def _safe_job_id(job_id: str) -> str:
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{4,32}", job_id):
+        raise HTTPException(status_code=400, detail="Invalid job ID")
+    return job_id
+
+
+def _validate_options(target_duration: str, style: str, crop_mode: str) -> None:
+    if target_duration not in VALID_DURATIONS:
+        raise HTTPException(status_code=400, detail="Invalid target_duration")
+    if style not in VALID_STYLES:
+        raise HTTPException(status_code=400, detail="Invalid style")
+    if crop_mode not in VALID_CROPS:
+        raise HTTPException(status_code=400, detail="Invalid crop_mode")
+
+# Migrate existing workspace jobs once so Live Server file-watcher never reloads on writes
+_legacy_jobs = BASE_DIR / "jobs"
+if _legacy_jobs.exists() and not (JOBS_DIR / "jobs_index.json").exists():
+    shutil.copytree(_legacy_jobs, JOBS_DIR, dirs_exist_ok=True)
+
+app = FastAPI(title="Tutorial Shorts Repurposer API", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+job_manager = JobManager(JOBS_DIR)
+
+
+class InspectRequest(BaseModel):
+    url: str
+
+
+class CreateJobRequest(BaseModel):
+    source_type: str = "youtube"  # "youtube" | "sample"
+    url: Optional[str] = None
+    target_duration: str = "60"
+    style: str = "cleantech"
+    crop_mode: str = "center"
+    captions_enabled: bool = True
+
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_frontend():
+    index_file = BASE_DIR / "index.html"
+    if not index_file.exists():
+        raise HTTPException(status_code=404, detail="index.html not found")
+    return HTMLResponse(content=index_file.read_text(encoding="utf-8"))
+
+
+@app.get("/api/health")
+async def health_check():
+    deps = check_dependencies()
+    cookies_exists = (BASE_DIR / "cookies.txt").exists()
+    return {
+        "status": "ok" if (deps["ffmpeg"] and deps["yt_dlp"]) else "degraded",
+        "dependencies": deps,
+        "cookies_configured": cookies_exists,
+    }
+
+
+@app.post("/api/cookies")
+async def upload_cookies(file: UploadFile = File(...)):
+    content = await file.read(MAX_COOKIES_BYTES + 1)
+    if not content:
+        raise HTTPException(status_code=400, detail="Empty cookies file.")
+    if len(content) > MAX_COOKIES_BYTES:
+        raise HTTPException(status_code=413, detail="Cookies file too large (max 1 MB).")
+    (BASE_DIR / "cookies.txt").write_bytes(content)
+    return {"saved": True}
+
+
+@app.post("/api/inspect")
+async def inspect_url(req: InspectRequest):
+    canonical = normalize_youtube_url(req.url)
+    if not canonical:
+        raise HTTPException(status_code=400, detail="Invalid YouTube URL.")
+    try:
+        return await fetch_youtube_oembed(canonical)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/jobs")
+async def create_job(req: CreateJobRequest):
+    _validate_options(req.target_duration, req.style, req.crop_mode)
+    if req.source_type == "youtube":
+        if not req.url or not normalize_youtube_url(req.url):
+            raise HTTPException(status_code=400, detail="Please enter a valid YouTube URL.")
+    elif req.source_type != "sample":
+        raise HTTPException(status_code=400, detail="Invalid source_type. Use 'youtube' or 'sample', or /api/upload.")
+
+    job = await job_manager.create_and_start_job(
+        source_type=req.source_type,
+        url=req.url,
+        target_duration=req.target_duration,
+        style=req.style,
+        crop_mode=req.crop_mode,
+        captions_enabled=req.captions_enabled,
+    )
+    return job
+
+
+@app.post("/api/upload")
+async def create_upload_job(
+    file: UploadFile = File(...),
+    target_duration: str = Form("60"),
+    style: str = Form("cleantech"),
+    crop_mode: str = Form("center"),
+    captions_enabled: bool = Form(True),
+):
+    _validate_options(target_duration, style, crop_mode)
+    ext = Path(file.filename or "video.mp4").suffix.lower()
+    if ext not in {".mp4", ".mov", ".webm", ".mkv", ".avi"}:
+        raise HTTPException(status_code=400, detail="Unsupported video format. Please upload MP4, MOV, WebM, or MKV.")
+
+    temp_path = UPLOADS_DIR / f"{uuid.uuid4().hex}{ext}"
+    total_bytes = 0
+    try:
+        with temp_path.open("wb") as f:
+            while chunk := await file.read(4 * 1024 * 1024):
+                total_bytes += len(chunk)
+                if total_bytes > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Video exceeds 500 MB limit.")
+                await asyncio.to_thread(f.write, chunk)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    job = await job_manager.create_and_start_job(
+        source_type="upload",
+        upload_path=temp_path,
+        upload_name=Path(file.filename or "Uploaded Tutorial").name,
+        target_duration=target_duration,
+        style=style,
+        crop_mode=crop_mode,
+        captions_enabled=captions_enabled,
+    )
+    return job
+
+
+@app.get("/api/jobs")
+async def list_jobs():
+    return {"jobs": job_manager.list_jobs()}
+
+
+@app.get("/api/jobs/{job_id}")
+async def get_job(job_id: str):
+    job = job_manager.get_job(_safe_job_id(job_id))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
+
+
+@app.delete("/api/jobs/{job_id}")
+async def delete_job(job_id: str):
+    deleted = job_manager.delete_job(_safe_job_id(job_id))
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"deleted": True, "id": job_id}
+
+
+@app.get("/api/jobs/{job_id}/stream")
+async def stream_job(job_id: str):
+    job = job_manager.get_job(_safe_job_id(job_id))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    async def event_generator():
+        # Send immediate snapshot so client never waits
+        yield f"event: snapshot\ndata: {json.dumps(job)}\n\n"
+        if job["status"] in {"completed", "failed"}:
+            return
+
+        q = job_manager.subscribe(job_id)
+        try:
+            while True:
+                try:
+                    msg = await asyncio.wait_for(q.get(), timeout=15.0)
+                    yield f"event: {msg['event']}\ndata: {json.dumps(msg['data'])}\n\n"
+                    if msg["event"] in {"completed", "error"}:
+                        break
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    current = job_manager.get_job(job_id)
+                    if not current or current["status"] in {"completed", "failed"}:
+                        break
+        finally:
+            job_manager.unsubscribe(job_id, q)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.post("/api/jobs/{job_id}/reels/{index}/prefetch")
+async def prefetch_next_reels(job_id: str, index: int):
+    job = job_manager.get_job(_safe_job_id(job_id))
+    if not job or not job.get("url"):
+        return {"queued": 0}
+
+    targets = [
+        r for r in job.get("reels", [])
+        if index < int(r.get("index", 0)) <= index + 3
+    ]
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+
+    async def _run() -> None:
+        sem = asyncio.Semaphore(3)
+        async def _grab(r: dict) -> None:
+            async with sem:
+                clip_path = job_dir / f"clip_{int(r['index']):02d}.mp4"
+                if not clip_path.exists():
+                    try:
+                        await download_youtube_section(
+                            job["url"], float(r["start"]), float(r["end"]), clip_path
+                        )
+                    except Exception:
+                        pass
+        await asyncio.gather(*(_grab(r) for r in targets))
+
+    asyncio.create_task(_run())
+    return {"queued": len(targets)}
+
+
+@app.get("/api/jobs/{job_id}/reels/{index}/clip")
+async def stream_clip_reel(job_id: str, index: int):
+    job = job_manager.get_job(_safe_job_id(job_id))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    reel = next((r for r in job.get("reels", []) if r.get("index") == index), None)
+    if not reel:
+        raise HTTPException(status_code=404, detail="Reel not found")
+
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    clip_path = job_dir / f"clip_{index:02d}.mp4"
+    if not clip_path.exists():
+        if not job.get("url"):
+            raise HTTPException(status_code=404, detail="Source URL unavailable")
+        try:
+            clip_path = await download_youtube_section(
+                job["url"], float(reel["start"]), float(reel["end"]), clip_path
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    return FileResponse(path=clip_path, media_type="video/mp4")
+
+
+@app.get("/api/jobs/{job_id}/reels/{index}/render-download")
+async def render_and_download_reel(job_id: str, index: int):
+    job = job_manager.get_job(_safe_job_id(job_id))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    reel = next((r for r in job.get("reels", []) if r.get("index") == index), None)
+    if not reel:
+        raise HTTPException(status_code=404, detail="Reel not found")
+
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    out_mp4 = job_dir / f"reel_{index:02d}.mp4"
+    out_srt = job_dir / f"reel_{index:02d}.srt"
+
+    if not out_mp4.exists():
+        if reel.get("mode") != "embed" or not job.get("url"):
+            raise HTTPException(status_code=404, detail="Reel file not available")
+        clip_path = job_dir / f"clip_{index:02d}.mp4"
+        try:
+            clip_source = await download_youtube_section(
+                job["url"], float(reel["start"]), float(reel["end"]), clip_path
+            )
+            seg = SegmentPlan(
+                index=index,
+                total=int(reel["total"]),
+                title=reel["title"],
+                start=0.0,
+                duration=float(reel["duration"]),
+                cues=reel.get("cues") or [],
+            )
+            await render_reel(
+                source_path=clip_source,
+                segment=seg,
+                style=job.get("style", "cleantech"),
+                crop_mode=job.get("crop_mode", "center"),
+                captions_enabled=bool(job.get("captions_enabled", True)),
+                output_mp4=out_mp4,
+                output_srt=out_srt,
+            )
+        except Exception as exc:
+            err_str = str(exc)
+            if "not a bot" in err_str.lower() or "sign in" in err_str.lower():
+                raise HTTPException(
+                    status_code=422,
+                    detail="YouTube requires cookies.txt to download MP4s on this network. Load cookies.txt on the home page and retry.",
+                )
+            raise HTTPException(status_code=500, detail=f"Download failed: {err_str}")
+
+    return FileResponse(
+        path=out_mp4,
+        media_type="video/mp4",
+        filename=f"short_{job_id}_part_{index:02d}.mp4",
+    )
+
+
+@app.get("/api/reels/{job_id}/{filename}")
+async def serve_reel(job_id: str, filename: str):
+    safe_name = Path(filename).name
+    file_path = JOBS_DIR / _safe_job_id(job_id) / safe_name
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Reel not found")
+    return FileResponse(path=file_path, media_type="video/mp4")
+
+
+@app.get("/api/reels/{job_id}/{filename}/download")
+async def download_reel(job_id: str, filename: str):
+    safe_name = Path(filename).name
+    file_path = JOBS_DIR / _safe_job_id(job_id) / safe_name
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Reel not found")
+    return FileResponse(
+        path=file_path,
+        media_type="video/mp4",
+        filename=f"short_{job_id}_{safe_name}",
+    )
+
+
+@app.get("/api/reels/{job_id}/{filename}/srt")
+async def download_reel_srt(job_id: str, filename: str):
+    safe_stem = Path(filename).stem
+    srt_path = JOBS_DIR / _safe_job_id(job_id) / f"{safe_stem}.srt"
+    if not srt_path.exists():
+        raise HTTPException(status_code=404, detail="SRT file not found")
+    return FileResponse(
+        path=srt_path,
+        media_type="text/plain; charset=utf-8",
+        filename=f"short_{job_id}_{safe_stem}.srt",
+    )
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
