@@ -26,7 +26,7 @@
       --bg-card-inner: rgba(0, 0, 0, 0.32);
       --text-primary: #ffffff;
       --text-secondary: #d4d4d8;
-      --text-muted: #71717a;
+      --text-muted: #94a3b8;
       --border-default: rgba(255, 255, 255, 0.08);
       --border-hover: rgba(255, 255, 255, 0.16);
       --blue-active-bg: rgba(37, 99, 235, 0.14);
@@ -39,8 +39,28 @@
       --accent-red: #ef4444;
     }
 
+    ::selection {
+      background: rgba(59, 130, 246, 0.35);
+      color: #ffffff;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 2px;
+    }
+
     html {
       scroll-behavior: smooth;
+      scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+      scrollbar-width: thin;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
     }
 
     body {
@@ -62,18 +82,6 @@
       width: min(1100px, 120vw);
       height: 620px;
       background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.14) 0%, rgba(139, 92, 246, 0.07) 42%, transparent 72%);
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    body::after {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
-      background-size: 56px 56px;
       pointer-events: none;
       z-index: 0;
     }
@@ -126,22 +134,6 @@
       padding: 6px 12px;
     }
 
-    .health-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #eab308;
-    }
-
-    .health-dot.ok {
-      background: var(--accent-green);
-      box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
-    }
-
-    .health-dot.err {
-      background: var(--accent-red);
-    }
-
     .hero {
       text-align: center;
       margin-bottom: clamp(28px, 4vw, 44px);
@@ -192,7 +184,7 @@
       background: var(--bg-card);
       border: 1px solid var(--border-default);
       border-radius: 20px;
-      padding: clamp(18px, 3vw, 28px);
+      padding: 24px;
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
     }
@@ -206,9 +198,9 @@
     }
 
     .card-title {
-      font-size: 16px;
+      font-size: 20px;
       font-weight: 700;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
 
     /* ─── SOURCE TABS ─── */
@@ -255,6 +247,80 @@
     }
 
     /* ─── INPUTS ─── */
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .label-row .section-label { margin-bottom: 0; }
+
+    .btn-xs {
+      padding: 4px 10px;
+      font-size: 11px;
+    }
+
+    .btn-ctrl {
+      min-height: 36px;
+      padding: 6px 12px;
+    }
+
+    .short-timer, .progress-pct, .output-count {
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .short-timer { color: var(--text-secondary); }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+    }
+
+    .empty-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .empty-sub {
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .active-summary {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border-default);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .active-summary.visible { display: flex; }
+
+    .feed-launch-btn {
+      align-self: flex-start;
+      padding: 10px 18px;
+      font-size: 13px;
+    }
+
+    .empty-msg {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .feed-end-title { font-size: 14px; font-weight: 700; }
+    .feed-end-sub { font-size: 12px; color: var(--text-secondary); }
+    .feed-end-actions { display: flex; gap: 8px; margin-top: 4px; }
+    .ctrl-btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
     .section-label {
       display: flex;
       align-items: center;
@@ -561,7 +627,7 @@
     .generate-btn:hover:not(:disabled) {
       transform: translateY(-1px);
       border-color: rgba(255, 255, 255, 0.32);
-      box-shadow: 0 10px 28px rgba(37, 99, 235, 0.22);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
     }
 
     .generate-btn:disabled {
@@ -811,35 +877,27 @@
       padding: 22px;
     }
 
-    .feature-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
+    .feature-head {
       display: flex;
       align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .feature-icon {
+      display: inline-flex;
+      align-items: center;
       justify-content: center;
-      margin-bottom: 12px;
+      flex-shrink: 0;
     }
 
-    .feature-icon.blue {
-      background: rgba(59, 130, 246, 0.15);
-      color: var(--accent-blue);
-    }
-
-    .feature-icon.purple {
-      background: rgba(139, 92, 246, 0.15);
-      color: var(--accent-purple);
-    }
-
-    .feature-icon.green {
-      background: rgba(34, 197, 94, 0.15);
-      color: var(--accent-green);
-    }
+    .feature-icon.blue { color: var(--accent-blue); }
+    .feature-icon.purple { color: var(--accent-purple); }
+    .feature-icon.green { color: var(--accent-green); }
 
     .feature-title {
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 700;
-      margin-bottom: 6px;
     }
 
     .feature-desc {
@@ -1206,6 +1264,10 @@
       .feed-phone.embed-mode {
         padding: 12px;
       }
+      .btn-ctrl {
+        min-height: 42px;
+        padding: 8px 12px;
+      }
     }
 
     @media (max-width: 480px) {
@@ -1261,18 +1323,18 @@
 
       <!-- LEFT: CONTROLS -->
       <div class="card">
-        <div class="source-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="youtube" onclick="switchSourceTab('youtube')">YouTube URL</button>
-          <button class="tab-btn" data-tab="upload" onclick="switchSourceTab('upload')">Upload Video</button>
+        <div class="source-tabs" role="tablist" aria-label="Video source">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="youtube" onclick="switchSourceTab('youtube')">YouTube URL</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="upload" onclick="switchSourceTab('upload')">Upload Video</button>
         </div>
 
         <!-- Pane: YouTube -->
-        <div class="source-pane active" id="pane-youtube">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <label class="section-label" for="youtube-url" style="margin-bottom:0;">YouTube Video URL</label>
-            <button type="button" class="btn-sm" id="cookies-btn"
-              onclick="document.getElementById('cookies-file').click()" style="padding:4px 10px; font-size:11px;">Load
-              cookies.txt</button>
+        <div class="source-pane active" id="pane-youtube" role="tabpanel">
+          <div class="label-row">
+            <label class="section-label" for="youtube-url">YouTube Video URL</label>
+            <button type="button" class="btn-sm btn-xs" id="cookies-btn"
+              title="Optional: load YouTube cookies.txt if downloads ask to sign in"
+              onclick="document.getElementById('cookies-file').click()">Cookies</button>
             <input type="file" id="cookies-file" accept=".txt" hidden />
           </div>
           <div class="url-input-wrapper">
@@ -1283,17 +1345,18 @@
         </div>
 
         <!-- Pane: Upload -->
-        <div class="source-pane" id="pane-upload">
-          <div class="dropzone" id="dropzone" onclick="document.getElementById('video-file').click()">
+        <div class="source-pane" id="pane-upload" role="tabpanel">
+          <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload tutorial video file"
+            onclick="document.getElementById('video-file').click()">
             <div class="dropzone-title" id="dropzone-title">Drop tutorial video or click to browse</div>
-            <div class="dropzone-sub">MP4, MOV, WebM, MKV supported</div>
+            <div class="dropzone-sub">MP4, MOV, WebM, MKV supported (up to 500 MB)</div>
             <input type="file" id="video-file" accept="video/*" hidden />
           </div>
         </div>
 
         <!-- Live Inspected Metadata -->
         <div class="meta-preview" id="meta-preview">
-          <img class="meta-thumb" id="meta-thumb" src="" alt="Video thumbnail" />
+          <div id="meta-thumb-slot"></div>
           <div class="meta-info">
             <div class="meta-title" id="meta-title">Loading...</div>
             <div class="meta-sub" id="meta-sub"></div>
@@ -1304,19 +1367,19 @@
         <div class="option-group">
           <div class="section-label">Target Duration</div>
           <div class="duration-grid">
-            <button type="button" class="duration-btn" data-dur="30" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn" aria-pressed="false" data-dur="30" onclick="selectDuration(this)">
               <span class="dur-time">30s</span>
               <span class="dur-label">Quick Tip</span>
             </button>
-            <button type="button" class="duration-btn active" data-dur="60" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn active" aria-pressed="true" data-dur="60" onclick="selectDuration(this)">
               <span class="dur-time">60s</span>
               <span class="dur-label">Standard Reel</span>
             </button>
-            <button type="button" class="duration-btn" data-dur="90" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn" aria-pressed="false" data-dur="90" onclick="selectDuration(this)">
               <span class="dur-time">90s</span>
               <span class="dur-label">Deep Dive</span>
             </button>
-            <button type="button" class="duration-btn" data-dur="full" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn" aria-pressed="false" data-dur="full" onclick="selectDuration(this)">
               <span class="dur-time">Full</span>
               <span class="dur-label">Step Segments</span>
             </button>
@@ -1327,7 +1390,7 @@
         <div class="option-group">
           <div class="section-label">Visual Style</div>
           <div class="style-grid">
-            <button type="button" class="style-btn" data-style="minimalist" onclick="selectStyle(this)">
+            <button type="button" class="style-btn" aria-pressed="false" data-style="minimalist" onclick="selectStyle(this)">
               <div>
                 <span class="style-name">Minimalist</span>
                 <span class="style-desc">Clean, simple, subtle dark pill captions</span>
@@ -1338,7 +1401,7 @@
                 <path d="M22 4 12 14.01l-3-3" />
               </svg>
             </button>
-            <button type="button" class="style-btn" data-style="hormozi" onclick="selectStyle(this)">
+            <button type="button" class="style-btn" aria-pressed="false" data-style="hormozi" onclick="selectStyle(this)">
               <div>
                 <span class="style-name">Hormozi Style</span>
                 <span class="style-desc">High energy, bold uppercase captions</span>
@@ -1349,7 +1412,7 @@
                 <path d="M22 4 12 14.01l-3-3" />
               </svg>
             </button>
-            <button type="button" class="style-btn active" data-style="cleantech" onclick="selectStyle(this)">
+            <button type="button" class="style-btn active" aria-pressed="true" data-style="cleantech" onclick="selectStyle(this)">
               <div>
                 <span class="style-name">Clean Tech</span>
                 <span class="style-desc">Modern blue accent badge & crisp subtitles</span>
@@ -1368,10 +1431,10 @@
           <div>
             <div class="section-label">9:16 Crop Focus</div>
             <div class="crop-pills">
-              <button type="button" class="pill-btn active" data-crop="center"
+              <button type="button" class="pill-btn active" aria-pressed="true" data-crop="center"
                 onclick="selectCrop(this)">Center</button>
-              <button type="button" class="pill-btn" data-crop="left" onclick="selectCrop(this)">Left</button>
-              <button type="button" class="pill-btn" data-crop="right" onclick="selectCrop(this)">Right</button>
+              <button type="button" class="pill-btn" aria-pressed="false" data-crop="left" onclick="selectCrop(this)">Left</button>
+              <button type="button" class="pill-btn" aria-pressed="false" data-crop="right" onclick="selectCrop(this)">Right</button>
             </div>
           </div>
           <label class="toggle-label">
@@ -1405,36 +1468,37 @@
         <div class="card">
           <div class="card-header">
             <h2 class="card-title" id="output-title">Scrollable Reels Feed</h2>
-            <span style="font-size: 12px; color: var(--text-muted);" id="output-count">0 reels</span>
+            <span class="output-count" id="output-count">0 reels</span>
           </div>
 
-          <div class="empty-state" id="empty-state" style="padding: 32px 16px;">
+          <div class="empty-state" id="empty-state">
             <div class="empty-state-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="7" y="2" width="10" height="20" rx="2" />
                 <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" />
               </svg>
             </div>
-            <p style="font-size: 14px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Ready to
-              convert any tutorial</p>
-            <p style="font-size: 13px; margin-bottom: 16px;">Paste a YouTube link or upload a video on the left. Your
-              scrollable Reels feed opens automatically on the second page.</p>
-            <button type="button" class="btn-sm primary" id="open-feed-btn"
-              style="display:none; margin: 0 auto; padding: 10px 18px; font-size: 13px;" onclick="openFeedView()">Open
-              Scrollable Reels Feed →</button>
+            <p class="empty-title">Ready to convert any tutorial</p>
+            <p class="empty-sub">Paste a YouTube link or upload a video on the left. Your scrollable Reels feed opens automatically.</p>
           </div>
 
-          <div id="reels-grid" style="display:none;"></div>
+          <div class="active-summary" id="active-summary">
+            <p class="empty-title" id="active-summary-title">Your Reels Feed is Ready</p>
+            <p class="empty-msg" id="active-summary-sub">Scroll part by part through the entire tutorial.</p>
+            <button type="button" class="btn-sm primary feed-launch-btn" id="open-feed-btn" onclick="openFeedView()">Open Scrollable Reels Feed →</button>
+          </div>
+
+          <div id="reels-grid" hidden></div>
         </div>
 
-        <!-- Recent Jobs -->
-        <div class="card history-section" style="margin-top: 0;">
+        <!-- Recent Tutorials -->
+        <div class="card history-section">
           <div class="card-header">
-            <h2 class="card-title">Recent Jobs</h2>
+            <h2 class="card-title">Recent Tutorials</h2>
             <button class="btn-sm" type="button" onclick="loadJobs()">Refresh</button>
           </div>
           <div class="history-list" id="history-list">
-            <p style="font-size: 13px; color: var(--text-muted);">No previous jobs.</p>
+            <p class="empty-msg">No tutorials converted yet.</p>
           </div>
         </div>
       </div>
@@ -1444,35 +1508,41 @@
     <!-- ─── FEATURES GRID ─── -->
     <div class="features-grid">
       <div class="feature-card">
-        <div class="feature-icon blue">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M3 9h18M9 21V9" />
-          </svg>
+        <div class="feature-head">
+          <span class="feature-icon blue" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M3 9h18M9 21V9" />
+            </svg>
+          </span>
+          <h3 class="feature-title">Real FFmpeg 9:16 Reframe</h3>
         </div>
-        <h3 class="feature-title">Real FFmpeg 9:16 Reframe</h3>
-        <p class="feature-desc">Crops and scales 16:9 tutorials into crisp 1080x1920 vertical MP4s with selectable
+        <p class="feature-desc">Fits or crops 16:9 tutorials into crisp 720x1280 vertical MP4s with selectable
           speaker/screen focus.</p>
       </div>
       <div class="feature-card">
-        <div class="feature-icon purple">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="4 7 4 4 20 4 20 7" />
-            <line x1="9" y1="20" x2="15" y2="20" />
-            <line x1="12" y1="4" x2="12" y2="20" />
-          </svg>
+        <div class="feature-head">
+          <span class="feature-icon purple" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="4 7 4 4 20 4 20 7" />
+              <line x1="9" y1="20" x2="15" y2="20" />
+              <line x1="12" y1="4" x2="12" y2="20" />
+            </svg>
+          </span>
+          <h3 class="feature-title">Burned-In Captions + SRT</h3>
         </div>
-        <h3 class="feature-title">Burned-In Captions + SRT</h3>
         <p class="feature-desc">Extracts YouTube subtitles or generates step cues, burns styled ASS subtitles, and
           exports downloadable SRTs.</p>
       </div>
       <div class="feature-card">
-        <div class="feature-icon green">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-          </svg>
+        <div class="feature-head">
+          <span class="feature-icon green" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+          </span>
+          <h3 class="feature-title">Zero-Delay SSE Streaming</h3>
         </div>
-        <h3 class="feature-title">Zero-Delay SSE Streaming</h3>
         <p class="feature-desc">Live Server-Sent Events stream real FFmpeg and yt-dlp progress with no artificial AI
           waiting timers.</p>
       </div>
@@ -1480,17 +1550,17 @@
 
   </div>
 
-  <div class="toast-container" id="toast-container"></div>
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- ─── SECOND PAGE: SCROLLABLE REELS FEED ─── -->
-  <div class="feed-view" id="feed-view">
+  <div class="feed-view" id="feed-view" role="dialog" aria-modal="true" aria-labelledby="feed-title">
     <div class="feed-topbar">
-      <button type="button" class="btn-sm" onclick="closeFeedView()">← Back</button>
+      <button type="button" class="btn-sm" id="feed-back-btn" onclick="closeFeedView()">← Back</button>
       <div class="feed-title" id="feed-title">Tutorial Reels</div>
       <span class="health-pill" id="feed-status">Loading...</span>
       <div class="feed-nav">
-        <button type="button" class="btn-sm" onclick="scrollFeed(-1)" title="Previous Reel">↑</button>
-        <button type="button" class="btn-sm" onclick="scrollFeed(1)" title="Next Reel">↓</button>
+        <button type="button" class="btn-sm" onclick="scrollFeed(-1)" aria-label="Previous short" title="Previous Short">↑</button>
+        <button type="button" class="btn-sm" onclick="scrollFeed(1)" aria-label="Next short" title="Next Short">↓</button>
       </div>
     </div>
     <div class="feed-scroller" id="feed-scroller">
@@ -1557,25 +1627,41 @@
 
     function switchSourceTab(tab) {
       state.sourceType = tab;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
       document.querySelectorAll('.source-pane').forEach(p => p.classList.toggle('active', p.id === `pane-${tab}`));
     }
 
     function selectDuration(btn) {
-      document.querySelectorAll('.duration-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.duration-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       state.duration = btn.dataset.dur;
     }
 
     function selectStyle(btn) {
-      document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.style-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       state.style = btn.dataset.style;
     }
 
     function selectCrop(btn) {
-      document.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.pill-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       state.cropMode = btn.dataset.crop;
     }
 
@@ -1616,7 +1702,10 @@
         if (!res.ok) return;
         const meta = await res.json();
         const preview = document.getElementById('meta-preview');
-        document.getElementById('meta-thumb').src = meta.thumbnail || '';
+        const thumbSlot = document.getElementById('meta-thumb-slot');
+        thumbSlot.innerHTML = meta.thumbnail
+          ? `<img class="meta-thumb" src="${escapeHtml(meta.thumbnail)}" alt="Video thumbnail" />`
+          : '';
         document.getElementById('meta-title').textContent = meta.title;
         const mins = Math.floor((meta.duration || 0) / 60);
         const secs = Math.round((meta.duration || 0) % 60);
@@ -1648,6 +1737,13 @@
 
     fileInput.addEventListener('change', () => {
       if (fileInput.files.length) handleFileSelect(fileInput.files[0]);
+    });
+
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
+      }
     });
 
     dropzone.addEventListener('dragover', (e) => {
@@ -2024,11 +2120,17 @@
       return feedObserver;
     }
 
+    let lastFocusedEl = null;
+
     function openFeedView(title) {
-      document.getElementById('feed-title').textContent = title || 'Tutorial Reels';
+      lastFocusedEl = document.activeElement;
+      const heading = title || document.getElementById('output-title').textContent || 'Tutorial Reels';
+      document.getElementById('feed-title').textContent = heading;
       document.getElementById('feed-view').classList.add('active');
       document.body.style.overflow = 'hidden';
       if (state.activeJobId) window.location.hash = `feed=${state.activeJobId}`;
+      const backBtn = document.getElementById('feed-back-btn');
+      if (backBtn) backBtn.focus();
     }
 
     function closeFeedView() {
@@ -2038,6 +2140,9 @@
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
       stopAllPlayback();
+      if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+        lastFocusedEl.focus();
+      }
     }
 
     function scrollFeed(dir) {
@@ -2151,7 +2256,7 @@
     function clearReelsGrid() {
       document.getElementById('reels-grid').innerHTML = '';
       document.getElementById('empty-state').style.display = 'block';
-      document.getElementById('open-feed-btn').style.display = 'none';
+      document.getElementById('active-summary').classList.remove('visible');
       document.getElementById('output-count').textContent = '0 reels';
       document.getElementById('feed-scroller').innerHTML = `
       <div class="feed-slide" id="feed-loader-slide">
@@ -2172,13 +2277,13 @@
       const marker = document.createElement('div');
       marker.dataset.reel = key;
       grid.appendChild(marker);
-      document.getElementById('open-feed-btn').style.display = 'inline-flex';
+      document.getElementById('empty-state').style.display = 'none';
+      document.getElementById('active-summary').classList.add('visible');
+      document.getElementById('active-summary-title').textContent = document.getElementById('output-title').textContent || 'Your Reels Feed is Ready';
+      document.getElementById('active-summary-sub').textContent = `${reel.total} scrollable part${reel.total === 1 ? '' : 's'} ready (${reel.duration}s each).`;
 
       const isEmbed = reel.mode === 'embed';
       const timeRange = `${fmtSec(reel.start)} – ${fmtSec((reel.start || 0) + (reel.duration || 0))}`;
-      const embedUrl = isEmbed
-        ? `https://www.youtube.com/embed/${reel.video_id}?start=${Math.floor(reel.start)}&end=${Math.floor(reel.start + reel.duration)}&autoplay=1&rel=0&playsinline=1`
-        : '';
 
       const scroller = document.getElementById('feed-scroller');
       const loader = document.getElementById('feed-loader-slide');
@@ -2197,22 +2302,22 @@
                <div class="yt-slot" data-job="${state.activeJobId}" data-index="${reel.index}" data-total="${reel.total}" data-vid="${reel.video_id}" data-start="${Math.floor(reel.start)}" data-end="${Math.ceil(reel.start + reel.duration)}"></div>
                <div class="yt-tap-layer" onclick="this.closest('.feed-phone').querySelector('.short-play-btn').click()"></div>
                <div class="yt-end-banner">
-                 <div style="font-size:14px;font-weight:700;">Part ${reel.index} Complete</div>
-                 <div style="font-size:12px;color:var(--text-secondary);">Scroll down for Part ${Math.min(reel.total, reel.index + 1)}</div>
-                 <div style="display:flex;gap:8px;margin-top:4px;">
-                   <button type="button" class="btn-sm" onclick="this.closest('.feed-phone').querySelector('.short-play-btn').click()">Replay</button>
-                   <button type="button" class="btn-sm primary" onclick="scrollFeed(1)">Next Part ↓</button>
+                 <div class="feed-end-title">Part ${reel.index} Complete</div>
+                 <div class="feed-end-sub">Scroll down for Part ${Math.min(reel.total, reel.index + 1)}</div>
+                 <div class="feed-end-actions">
+                   <button type="button" class="btn-sm btn-ctrl" onclick="this.closest('.feed-phone').querySelector('.short-play-btn').click()">Replay</button>
+                   <button type="button" class="btn-sm btn-ctrl primary" onclick="scrollFeed(1)">Next Part ↓</button>
                  </div>
                </div>
              </div>
              <div class="short-controls">
-               <input type="range" class="short-seek" min="0" max="100" value="0" />
+               <input type="range" class="short-seek" min="0" max="100" value="0" aria-label="Seek within current short" />
                <div class="short-ctrl-row">
-                 <div style="display:flex;gap:6px;">
-                   <button type="button" class="btn-sm short-play-btn" style="padding:4px 10px;">Pause</button>
-                   <button type="button" class="btn-sm short-mute-btn" style="padding:4px 10px;">Mute</button>
-                   <button type="button" class="btn-sm short-speed-btn" style="padding:4px 10px;" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
-                   <button type="button" class="btn-sm primary" style="padding:4px 10px;" onclick="downloadEmbedReel(event, '${state.activeJobId}', ${reel.index}, this)">Download</button>
+                 <div class="ctrl-btn-group">
+                   <button type="button" class="btn-sm btn-ctrl short-play-btn">Pause</button>
+                   <button type="button" class="btn-sm btn-ctrl short-mute-btn">Mute</button>
+                   <button type="button" class="btn-sm btn-ctrl short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
+                   <button type="button" class="btn-sm btn-ctrl primary" onclick="downloadEmbedReel(event, '${state.activeJobId}', ${reel.index}, this)">Download</button>
                  </div>
                  <span class="short-timer">0:00 / ${fmtSec(reel.duration)}</span>
                </div>
@@ -2220,9 +2325,9 @@
           : `<video src="${apiUrl(reel.video_url)}" playsinline loop controls preload="metadata"></video>`}
         ${isEmbed ? '' : `
         <div class="feed-actions-float">
-          <button type="button" class="btn-sm short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
-          <a class="btn-sm primary" href="${apiUrl(reel.download_url)}" download>MP4</a>
-          <a class="btn-sm" href="${apiUrl(reel.srt_url)}" download>SRT</a>
+          <button type="button" class="btn-sm btn-ctrl short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
+          <a class="btn-sm btn-ctrl primary" href="${apiUrl(reel.download_url)}" download>MP4</a>
+          <a class="btn-sm btn-ctrl" href="${apiUrl(reel.srt_url)}" download>SRT</a>
         </div>`}
         <div class="feed-overlay-bottom">
           <div class="feed-step-title">${escapeHtml(reel.title)}</div>
@@ -2244,20 +2349,28 @@
         const list = document.getElementById('history-list');
         const jobs = data.jobs || [];
         if (!jobs.length) {
-          list.innerHTML = '<p style="font-size: 13px; color: var(--text-muted);">No previous jobs.</p>';
+          list.innerHTML = '<p class="empty-msg">No tutorials converted yet.</p>';
           return;
         }
         list.innerHTML = '';
         jobs.forEach(job => {
           const item = document.createElement('div');
           item.className = `history-item ${job.id === state.activeJobId ? 'active' : ''}`;
+          item.setAttribute('role', 'button');
+          item.setAttribute('tabindex', '0');
           item.onclick = () => selectHistoryJob(job.id);
+          item.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              selectHistoryJob(job.id);
+            }
+          };
           item.innerHTML = `
           <div class="history-info">
             <div class="history-title">${escapeHtml(job.title || 'Tutorial Job')}</div>
             <div class="history-sub">${job.status.toUpperCase()} • ${job.reels ? job.reels.length : 0} reels • ${job.style}</div>
           </div>
-          <button class="icon-btn" title="Delete job" onclick="event.stopPropagation(); deleteJob('${job.id}')">
+          <button type="button" class="icon-btn" aria-label="Delete tutorial" title="Delete tutorial" onclick="event.stopPropagation(); deleteJob('${job.id}')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>
             </svg>
