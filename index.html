@@ -56,8 +56,13 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
       }
@@ -277,7 +282,9 @@
       gap: 8px;
     }
 
-    .label-row .section-label { margin-bottom: 0; }
+    .label-row .section-label {
+      margin-bottom: 0;
+    }
 
     .btn-xs {
       padding: 4px 10px;
@@ -289,13 +296,17 @@
       padding: 6px 12px;
     }
 
-    .short-timer, .progress-pct, .output-count {
+    .short-timer,
+    .progress-pct,
+    .output-count {
       font-variant-numeric: tabular-nums;
       font-size: 12px;
       color: var(--text-muted);
     }
 
-    .short-timer { color: var(--text-secondary); }
+    .short-timer {
+      color: var(--text-secondary);
+    }
 
     .empty-state {
       text-align: center;
@@ -325,7 +336,9 @@
       padding: 18px;
     }
 
-    .active-summary.visible { display: flex; }
+    .active-summary.visible {
+      display: flex;
+    }
 
     .feed-launch-btn {
       align-self: flex-start;
@@ -338,10 +351,27 @@
       color: var(--text-muted);
     }
 
-    .feed-end-title { font-size: 14px; font-weight: 700; }
-    .feed-end-sub { font-size: 12px; color: var(--text-secondary); }
-    .feed-end-actions { display: flex; gap: 8px; margin-top: 4px; }
-    .ctrl-btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .feed-end-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .feed-end-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .feed-end-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .ctrl-btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
 
     .section-label {
       display: flex;
@@ -913,9 +943,17 @@
       flex-shrink: 0;
     }
 
-    .feature-icon.blue { color: var(--accent-blue); }
-    .feature-icon.purple { color: var(--accent-purple); }
-    .feature-icon.green { color: var(--accent-green); }
+    .feature-icon.blue {
+      color: var(--accent-blue);
+    }
+
+    .feature-icon.purple {
+      color: var(--accent-purple);
+    }
+
+    .feature-icon.green {
+      color: var(--accent-green);
+    }
 
     .feature-title {
       font-size: 16px;
@@ -1018,6 +1056,7 @@
       inset: 0;
       z-index: 2;
       cursor: pointer;
+      touch-action: pan-y;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1120,9 +1159,20 @@
     }
 
     @keyframes tapPulse {
-      0% { opacity: 0; transform: scale(0.75); }
-      30% { opacity: 1; transform: scale(1); }
-      100% { opacity: 0; transform: scale(1.12); }
+      0% {
+        opacity: 0;
+        transform: scale(0.75);
+      }
+
+      30% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      100% {
+        opacity: 0;
+        transform: scale(1.12);
+      }
     }
 
     .feed-topbar {
@@ -1159,13 +1209,16 @@
       flex: 1;
       overflow-y: auto;
       scroll-snap-type: y mandatory;
-      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      touch-action: pan-y;
     }
 
     .feed-slide {
       height: calc(100dvh - 56px);
       scroll-snap-align: start;
       scroll-snap-stop: always;
+      contain: layout style;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1299,6 +1352,11 @@
     }
 
     @media (max-width: 640px) {
+      .card, .feed-topbar, .feed-pill {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+
       .workspace-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
@@ -1330,6 +1388,7 @@
       .feed-phone.embed-mode {
         padding: 12px;
       }
+
       .btn-ctrl {
         min-height: 42px;
         padding: 8px 12px;
@@ -1386,7 +1445,9 @@
       border-color: var(--border-default);
     }
 
-    [data-theme="light"] .hero-title span { color: #475569; }
+    [data-theme="light"] .hero-title span {
+      color: #475569;
+    }
 
     [data-theme="light"] .card,
     [data-theme="light"] .feature-card {
@@ -1441,7 +1502,9 @@
       color: #0f172a;
     }
 
-    [data-theme="light"] .empty-state-icon { background: #e2e8f0; }
+    [data-theme="light"] .empty-state-icon {
+      background: #e2e8f0;
+    }
 
     [data-theme="light"] .progress-track,
     [data-theme="light"] .feed-bar-track {
@@ -1454,15 +1517,27 @@
       box-shadow: 0 12px 28px rgba(15, 23, 42, 0.15);
     }
 
-    [data-theme="light"] .toast.error { color: #b91c1c; }
-    [data-theme="light"] .toast.success { color: #15803d; }
+    [data-theme="light"] .toast.error {
+      color: #b91c1c;
+    }
 
-    [data-theme="light"] .feed-view { background: #f1f5f9; }
-    [data-theme="light"] .feed-topbar { background: rgba(255, 255, 255, 0.94); }
+    [data-theme="light"] .toast.success {
+      color: #15803d;
+    }
+
+    [data-theme="light"] .feed-view {
+      background: #f1f5f9;
+    }
+
+    [data-theme="light"] .feed-topbar {
+      background: rgba(255, 255, 255, 0.94);
+    }
+
     [data-theme="light"] .feed-phone.embed-mode {
       background: #ffffff;
       box-shadow: 0 18px 44px rgba(15, 23, 42, 0.12);
     }
+
     [data-theme="light"] .feed-pill {
       background: #e2e8f0;
       border-color: var(--border-default);
@@ -1479,7 +1554,8 @@
 
     <div class="top-bar">
       <div class="badge">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          aria-hidden="true">
           <rect x="7" y="2" width="10" height="20" rx="2" />
           <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none" />
         </svg>
@@ -1504,8 +1580,10 @@
       <!-- LEFT: CONTROLS -->
       <div class="card">
         <div class="source-tabs" role="tablist" aria-label="Video source">
-          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="youtube" onclick="switchSourceTab('youtube')">YouTube URL</button>
-          <button class="tab-btn" role="tab" aria-selected="false" data-tab="upload" onclick="switchSourceTab('upload')">Upload Video</button>
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="youtube"
+            onclick="switchSourceTab('youtube')">YouTube URL</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="upload"
+            onclick="switchSourceTab('upload')">Upload Video</button>
         </div>
 
         <!-- Pane: YouTube -->
@@ -1547,19 +1625,23 @@
         <div class="option-group">
           <div class="section-label">Target Duration</div>
           <div class="duration-grid">
-            <button type="button" class="duration-btn" aria-pressed="false" data-dur="30" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn" aria-pressed="false" data-dur="30"
+              onclick="selectDuration(this)">
               <span class="dur-time">30s</span>
               <span class="dur-label">Quick Tip</span>
             </button>
-            <button type="button" class="duration-btn active" aria-pressed="true" data-dur="60" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn active" aria-pressed="true" data-dur="60"
+              onclick="selectDuration(this)">
               <span class="dur-time">60s</span>
               <span class="dur-label">Standard Reel</span>
             </button>
-            <button type="button" class="duration-btn" aria-pressed="false" data-dur="90" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn" aria-pressed="false" data-dur="90"
+              onclick="selectDuration(this)">
               <span class="dur-time">90s</span>
               <span class="dur-label">Deep Dive</span>
             </button>
-            <button type="button" class="duration-btn" aria-pressed="false" data-dur="full" onclick="selectDuration(this)">
+            <button type="button" class="duration-btn" aria-pressed="false" data-dur="full"
+              onclick="selectDuration(this)">
               <span class="dur-time">Full</span>
               <span class="dur-label">Step Segments</span>
             </button>
@@ -1570,7 +1652,8 @@
         <div class="option-group">
           <div class="section-label">Visual Style</div>
           <div class="style-grid">
-            <button type="button" class="style-btn" aria-pressed="false" data-style="minimalist" onclick="selectStyle(this)">
+            <button type="button" class="style-btn" aria-pressed="false" data-style="minimalist"
+              onclick="selectStyle(this)">
               <div>
                 <span class="style-name">Minimalist</span>
                 <span class="style-desc">Clean, simple, subtle dark pill captions</span>
@@ -1581,7 +1664,8 @@
                 <path d="M22 4 12 14.01l-3-3" />
               </svg>
             </button>
-            <button type="button" class="style-btn" aria-pressed="false" data-style="hormozi" onclick="selectStyle(this)">
+            <button type="button" class="style-btn" aria-pressed="false" data-style="hormozi"
+              onclick="selectStyle(this)">
               <div>
                 <span class="style-name">Hormozi Style</span>
                 <span class="style-desc">High energy, bold uppercase captions</span>
@@ -1592,7 +1676,8 @@
                 <path d="M22 4 12 14.01l-3-3" />
               </svg>
             </button>
-            <button type="button" class="style-btn active" aria-pressed="true" data-style="cleantech" onclick="selectStyle(this)">
+            <button type="button" class="style-btn active" aria-pressed="true" data-style="cleantech"
+              onclick="selectStyle(this)">
               <div>
                 <span class="style-name">Clean Tech</span>
                 <span class="style-desc">Modern blue accent badge & crisp subtitles</span>
@@ -1613,8 +1698,10 @@
             <div class="crop-pills">
               <button type="button" class="pill-btn active" aria-pressed="true" data-crop="center"
                 onclick="selectCrop(this)">Center</button>
-              <button type="button" class="pill-btn" aria-pressed="false" data-crop="left" onclick="selectCrop(this)">Left</button>
-              <button type="button" class="pill-btn" aria-pressed="false" data-crop="right" onclick="selectCrop(this)">Right</button>
+              <button type="button" class="pill-btn" aria-pressed="false" data-crop="left"
+                onclick="selectCrop(this)">Left</button>
+              <button type="button" class="pill-btn" aria-pressed="false" data-crop="right"
+                onclick="selectCrop(this)">Right</button>
             </div>
           </div>
           <label class="toggle-label">
@@ -1659,13 +1746,15 @@
               </svg>
             </div>
             <p class="empty-title">Ready to convert any tutorial</p>
-            <p class="empty-sub">Paste a YouTube link or upload a video on the left. Your scrollable Reels feed opens automatically.</p>
+            <p class="empty-sub">Paste a YouTube link or upload a video on the left. Your scrollable Reels feed opens
+              automatically.</p>
           </div>
 
           <div class="active-summary" id="active-summary">
             <p class="empty-title" id="active-summary-title">Your Reels Feed is Ready</p>
             <p class="empty-msg" id="active-summary-sub">Scroll part by part through the entire tutorial.</p>
-            <button type="button" class="btn-sm primary feed-launch-btn" id="open-feed-btn" onclick="openFeedView()">Open Scrollable Reels Feed →</button>
+            <button type="button" class="btn-sm primary feed-launch-btn" id="open-feed-btn"
+              onclick="openFeedView()">Open Scrollable Reels Feed →</button>
           </div>
 
           <div id="reels-grid" hidden></div>
@@ -1739,8 +1828,10 @@
       <div class="feed-title" id="feed-title">Tutorial Reels</div>
       <span class="health-pill" id="feed-status">Loading...</span>
       <div class="feed-nav">
-        <button type="button" class="btn-sm" onclick="scrollFeed(-1)" aria-label="Previous short" title="Previous Short">↑</button>
-        <button type="button" class="btn-sm" onclick="scrollFeed(1)" aria-label="Next short" title="Next Short">↓</button>
+        <button type="button" class="btn-sm" onclick="scrollFeed(-1)" aria-label="Previous short"
+          title="Previous Short">↑</button>
+        <button type="button" class="btn-sm" onclick="scrollFeed(1)" aria-label="Next short"
+          title="Next Short">↓</button>
       </div>
     </div>
     <div class="feed-scroller" id="feed-scroller">
@@ -2298,7 +2389,7 @@
             }
           }
         });
-      }, { root: scroller, threshold: 0.65 });
+      }, { root: scroller, threshold: 0.55 });
       return feedObserver;
     }
 
