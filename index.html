@@ -2238,16 +2238,6 @@
               ev.target.playVideo();
               if (playBtn) playBtn.textContent = 'Pause';
               startPolling();
-              setTimeout(() => {
-                if (activeYtPlayer === ev.target && typeof ev.target.getPlayerState === 'function') {
-                  const st = ev.target.getPlayerState();
-                  if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
-                    ev.target.mute();
-                    if (muteBtn) muteBtn.textContent = 'Unmute';
-                    ev.target.playVideo();
-                  }
-                }
-              }, 900);
             },
             onStateChange: (ev) => {
               if (ev.data === YT.PlayerState.ENDED) {
