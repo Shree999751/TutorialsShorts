@@ -2240,6 +2240,10 @@
               startPolling();
             },
             onStateChange: (ev) => {
+              if (ev.data === YT.PlayerState.PLAYING && !state.muted && typeof ev.target.unMute === 'function') {
+                ev.target.unMute();
+                if (muteBtn) muteBtn.textContent = 'Mute';
+              }
               if (ev.data === YT.PlayerState.ENDED) {
                 ev.target.pauseVideo();
                 ev.target.seekTo(start, true);
