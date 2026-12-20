@@ -49,6 +49,19 @@
       outline-offset: 2px;
     }
 
+    button, a, input, [role="button"], label {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:active:not(:disabled),
+    .btn-sm:active,
+    .history-item:active,
+    .dropzone:active {
+      transform: scale(0.97);
+      transition: transform 0.07s ease-out;
+    }
+
     html {
       scroll-behavior: smooth;
       scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
@@ -1341,7 +1354,10 @@
     }
 
     @media (max-width: 640px) {
-      .card, .feed-topbar, .feed-pill {
+
+      .card,
+      .feed-topbar,
+      .feed-pill {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
       }
@@ -2047,6 +2063,8 @@
       document.getElementById('btn-text').textContent = 'Processing...';
       setProgress(2, 'Connecting to backend...');
       clearReelsGrid();
+      const previewTitle = document.getElementById('meta-title').textContent;
+      openFeedView(previewTitle && previewTitle !== 'Loading...' ? previewTitle : 'Preparing Shorts...');
 
       try {
         let res;
@@ -2081,6 +2099,7 @@
         subscribeToJob(data.id);
         loadJobs();
       } catch (err) {
+        closeFeedView();
         const msg = err.message === 'Failed to fetch'
           ? 'Cannot reach backend at http://127.0.0.1:8000. Run start_app.bat and retry.'
           : err.message;
@@ -2646,8 +2665,14 @@
 
     async function selectHistoryJob(jobId) {
       state.activeJobId = jobId;
+      clearReelsGrid();
+      openFeedView('Opening Tutorial...');
       const res = await fetch(apiUrl(`/api/jobs/${jobId}`));
-      if (!res.ok) return;
+      if (!res.ok) {
+        closeFeedView();
+        showToast('Could not load tutorial.', 'error');
+        return;
+      }
       const job = await res.json();
       document.getElementById('output-title').textContent = job.title || 'Generated Vertical Reels';
       openFeedView(job.title || 'Tutorial Reels');
