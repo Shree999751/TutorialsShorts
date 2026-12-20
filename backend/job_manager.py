@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import shutil
 import time
 import uuid
@@ -196,19 +197,21 @@ class JobManager:
                     self._emit(job_id, "reel", r)
                 self._emit(job_id, "completed", self.jobs[job_id])
 
-                async def _prewarm() -> None:
-                    sem = asyncio.Semaphore(3)
-                    async def _grab(r: dict[str, Any]) -> None:
-                        async with sem:
-                            try:
-                                await download_youtube_section(
-                                    meta["url"], float(r["start"]), float(r["end"]), job_dir / f"clip_{r['index']:02d}.mp4"
-                                )
-                            except Exception:
-                                pass
-                    await asyncio.gather(*(_grab(r) for r in embed_reels[:3]))
+                # Skip heavy background pre-slicing on Render Free unless cookies.txt is loaded
+                if not os.environ.get("RENDER") or (self.jobs_root.parent / "cookies.txt").exists():
+                    async def _prewarm() -> None:
+                        sem = asyncio.Semaphore(2)
+                        async def _grab(r: dict[str, Any]) -> None:
+                            async with sem:
+                                try:
+                                    await download_youtube_section(
+                                        meta["url"], float(r["start"]), float(r["end"]), job_dir / f"clip_{r['index']:02d}.mp4"
+                                    )
+                                except Exception:
+                                    pass
+                        await asyncio.gather(*(_grab(r) for r in embed_reels[:2]))
 
-                asyncio.create_task(_prewarm())
+                    asyncio.create_task(_prewarm())
                 return
 
             elif source_type == "upload":

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 import shutil
 import uuid
@@ -79,7 +80,7 @@ class CreateJobRequest(BaseModel):
     captions_enabled: bool = True
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def serve_frontend():
     global _INDEX_CACHE
     index_file = BASE_DIR / "index.html"
@@ -88,7 +89,10 @@ async def serve_frontend():
     mtime = index_file.stat().st_mtime
     if _INDEX_CACHE[0] != mtime:
         _INDEX_CACHE = (mtime, index_file.read_text(encoding="utf-8"))
-    return HTMLResponse(content=_INDEX_CACHE[1])
+    return HTMLResponse(
+        content=_INDEX_CACHE[1],
+        headers={"Cache-Control": "public, max-age=60"},
+    )
 
 
 @app.get("/api/health")
@@ -99,6 +103,7 @@ async def health_check():
         "status": "ok" if (deps["ffmpeg"] and deps["yt_dlp"]) else "degraded",
         "dependencies": deps,
         "cookies_configured": cookies_exists,
+        "is_cloud": bool(os.environ.get("RENDER")),
     }
 
 

@@ -525,11 +525,13 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
             "-g",
             url,
         ]
-        code, out, _ = await asyncio.wait_for(run_subprocess(g_cmd), timeout=30)
+        code, out, err = await asyncio.wait_for(run_subprocess(g_cmd), timeout=15)
         direct_urls = [u.strip() for u in out.splitlines() if u.strip()]
         if code == 0 and len(direct_urls) == 1:
             _STREAM_URL_CACHE[url] = (now + 1200, direct_urls[0])
             return direct_urls[0]
+        if "not a bot" in err.lower() or "sign in" in err.lower():
+            raise RuntimeError("YouTube requires cookies.txt on this network.")
     return None
 
 

@@ -1875,6 +1875,7 @@
       activeJobId: null,
       eventSource: null,
       playbackRate: 1,
+      preferEmbed: false,
     };
 
     function cyclePlaybackSpeed() {
@@ -1999,6 +2000,7 @@
       fd.append('file', file);
       const res = await fetch(apiUrl('/api/cookies'), { method: 'POST', body: fd });
       if (res.ok) {
+        state.preferEmbed = false;
         document.getElementById('cookies-btn').textContent = 'cookies.txt Loaded';
         showToast('YouTube cookies saved! Retry your URL now.', 'success');
       } else {
@@ -2125,8 +2127,10 @@
     let activeYtPlayer = null;
     let activeYtTimer = null;
     let activeClipVideo = null;
+    let activeClipTimer = null;
 
     function destroyClipVideo(v) {
+      if (activeClipTimer) { clearTimeout(activeClipTimer); activeClipTimer = null; }
       if (!v) return;
       try {
         v.muted = true;
@@ -2285,6 +2289,10 @@
 
     function mountClipShort(slide) {
       stopAllPlayback(slide);
+      if (state.preferEmbed) {
+        mountYtShort(slide);
+        return;
+      }
       const slot = slide.querySelector('.yt-slot');
       if (!slot) return;
       const existing = slot.querySelector('video.clip-video');
@@ -2322,7 +2330,16 @@
         if (activeClipVideo === vid && playBtn && !vid.ended) playBtn.textContent = 'Play';
       });
 
+      activeClipTimer = setTimeout(() => {
+        if (!slide.isConnected || activeClipVideo !== vid || vid.readyState >= 2) return;
+        state.preferEmbed = true;
+        destroyClipVideo(vid);
+        activeClipVideo = null;
+        mountYtShort(slide);
+      }, 5000);
+
       vid.addEventListener('loadeddata', () => {
+        if (activeClipTimer) { clearTimeout(activeClipTimer); activeClipTimer = null; }
         if (!slide.isConnected || activeClipVideo !== vid) return;
         if (loadingPill) loadingPill.remove();
         vid.playbackRate = state.playbackRate;
@@ -2355,6 +2372,7 @@
       });
 
       vid.addEventListener('error', () => {
+        if (activeClipTimer) { clearTimeout(activeClipTimer); activeClipTimer = null; }
         if (!slide.isConnected || activeClipVideo !== vid) return;
         // Fallback to YT.Player if backend clip extraction fails
         mountYtShort(slide);
@@ -2714,6 +2732,13 @@
       try {
         const res = await fetch(apiUrl('/api/health'));
         const data = await res.json();
+        if (data.is_cloud && !data.cookies_configured) {
+          state.preferEmbed = true;
+        }
+        if (data.cookies_configured) {
+          const cb = document.getElementById('cookies-btn');
+          if (cb) cb.textContent = 'cookies.txt Loaded';
+        }
         if (data.status !== 'ok') {
           showToast('Backend tools (FFmpeg/yt-dlp) missing.', 'error');
         }
