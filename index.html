@@ -1875,6 +1875,7 @@
       activeJobId: null,
       eventSource: null,
       playbackRate: 1,
+      muted: false,
       preferEmbed: window.location.protocol !== 'file:' && !['127.0.0.1', 'localhost'].includes(window.location.hostname),
     };
 
@@ -2230,6 +2231,9 @@
               if (state.muted) {
                 ev.target.mute();
                 if (muteBtn) muteBtn.textContent = 'Unmute';
+              } else {
+                ev.target.unMute();
+                if (muteBtn) muteBtn.textContent = 'Mute';
               }
               ev.target.playVideo();
               if (playBtn) playBtn.textContent = 'Pause';
@@ -2239,7 +2243,6 @@
                   const st = ev.target.getPlayerState();
                   if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
                     ev.target.mute();
-                    state.muted = true;
                     if (muteBtn) muteBtn.textContent = 'Unmute';
                     ev.target.playVideo();
                   }
@@ -2287,8 +2290,15 @@
       if (muteBtn) {
         muteBtn.onclick = () => {
           if (!activeYtPlayer || typeof activeYtPlayer.isMuted !== 'function') return;
-          if (activeYtPlayer.isMuted()) { activeYtPlayer.unMute(); muteBtn.textContent = 'Mute'; }
-          else { activeYtPlayer.mute(); muteBtn.textContent = 'Unmute'; }
+          if (activeYtPlayer.isMuted()) {
+            activeYtPlayer.unMute();
+            state.muted = false;
+            muteBtn.textContent = 'Mute';
+          } else {
+            activeYtPlayer.mute();
+            state.muted = true;
+            muteBtn.textContent = 'Unmute';
+          }
         };
       }
     }
@@ -2359,9 +2369,8 @@
         if (loadingPill) loadingPill.remove();
         vid.playbackRate = state.playbackRate;
         vid.play().catch(() => {
-          // Mobile browsers block unmuted autoplay; fall back to muted autoplay so scroll stays live
+          // Mobile browsers block unmuted autoplay; temporarily mute this clip without locking state.muted
           vid.muted = true;
-          state.muted = true;
           if (muteBtn) muteBtn.textContent = 'Unmute';
           vid.play().catch(() => {
             if (playBtn) playBtn.textContent = 'Play';
