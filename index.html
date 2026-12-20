@@ -1068,17 +1068,61 @@
       height: 4px;
     }
 
+    .vanta-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.72;
+      transition: opacity 0.35s ease;
+    }
+
     .feed-view {
       position: fixed;
       inset: 0;
       z-index: 40;
       background: #020617;
-      display: none;
+      display: flex;
       flex-direction: column;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.22s;
     }
 
     .feed-view.active {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+      visibility: visible;
+      transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tap-feedback {
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.76);
+      color: #fff;
       display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      transform: scale(0.75);
+      pointer-events: none;
+    }
+
+    .tap-feedback.pulse {
+      animation: tapPulse 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes tapPulse {
+      0% { opacity: 0; transform: scale(0.75); }
+      30% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.12); }
     }
 
     .feed-topbar {
@@ -1429,6 +1473,8 @@
 
 <body>
 
+  <div class="vanta-bg" id="vanta-bg" aria-hidden="true"></div>
+
   <div class="page-wrapper">
 
     <div class="top-bar">
@@ -1703,6 +1749,8 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.fog.min.js" defer></script>
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
     // Resolve backend base URL so the app works whether served by FastAPI (:8000),
@@ -2261,6 +2309,7 @@
       document.getElementById('feed-title').textContent = heading;
       document.getElementById('feed-view').classList.add('active');
       document.body.style.overflow = 'hidden';
+      destroyVanta();
       if (state.activeJobId) window.location.hash = `feed=${state.activeJobId}`;
       const backBtn = document.getElementById('feed-back-btn');
       if (backBtn) backBtn.focus();
@@ -2273,6 +2322,7 @@
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
       stopAllPlayback();
+      initVanta();
       if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
         lastFocusedEl.focus();
       }
@@ -2433,7 +2483,9 @@
         ${isEmbed
           ? `<div class="embed-stage">
                <div class="yt-slot" data-job="${state.activeJobId}" data-index="${reel.index}" data-total="${reel.total}" data-vid="${reel.video_id}" data-start="${Math.floor(reel.start)}" data-end="${Math.ceil(reel.start + reel.duration)}"></div>
-               <div class="yt-tap-layer" onclick="this.closest('.feed-phone').querySelector('.short-play-btn').click()"></div>
+               <div class="yt-tap-layer" onclick="handleStageTap(this)">
+                 <span class="tap-feedback" aria-hidden="true"></span>
+               </div>
                <div class="yt-end-banner">
                  <div class="feed-end-title">Part ${reel.index} Complete</div>
                  <div class="feed-end-sub">Scroll down for Part ${Math.min(reel.total, reel.index + 1)}</div>
@@ -2561,10 +2613,60 @@
       })[s]);
     }
 
+    function handleStageTap(layer) {
+      const phone = layer.closest('.feed-phone');
+      const btn = phone && phone.querySelector('.short-play-btn');
+      if (!btn) return;
+      btn.click();
+      const badge = layer.querySelector('.tap-feedback');
+      if (badge) {
+        badge.textContent = btn.textContent === 'Play' ? 'Paused' : 'Playing';
+        badge.classList.remove('pulse');
+        void badge.offsetWidth;
+        badge.classList.add('pulse');
+      }
+    }
+
+    let vantaEffect = null;
+
+    function destroyVanta() {
+      if (vantaEffect) {
+        try { vantaEffect.destroy(); } catch { }
+        vantaEffect = null;
+      }
+    }
+
+    function initVanta() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (document.getElementById('feed-view').classList.contains('active')) return;
+      if (!window.VANTA || !window.VANTA.FOG) return;
+      destroyVanta();
+      const isLight = document.documentElement.dataset.theme === 'light';
+      vantaEffect = window.VANTA.FOG({
+        el: '#vanta-bg',
+        mouseControls: true,
+        touchControls: false,
+        gyroControls: false,
+        minHeight: 200.0,
+        minWidth: 200.0,
+        scale: 1.0,
+        scaleMobile: 0.7,
+        highlightColor: isLight ? 0xdbeafe : 0x1d4ed8,
+        midtoneColor: isLight ? 0xe0e7ff : 0x312e81,
+        lowlightColor: isLight ? 0xf8fafc : 0x020617,
+        baseColor: isLight ? 0xf8fafc : 0x020617,
+        blurFactor: 0.7,
+        speed: 0.9,
+      });
+    }
+
+    window.addEventListener('beforeunload', destroyVanta);
+
     function applyTheme(theme) {
       document.documentElement.dataset.theme = theme;
       const lbl = document.getElementById('theme-label');
       if (lbl) lbl.textContent = theme === 'light' ? 'Dark Mode' : 'Light Mode';
+      initVanta();
     }
 
     function toggleTheme() {
@@ -2576,6 +2678,7 @@
     applyTheme(localStorage.getItem('ts_theme') || 'dark');
 
     document.addEventListener('DOMContentLoaded', () => {
+      initVanta();
       checkHealth();
       loadJobs();
       if (window.location.hash.startsWith('#feed=')) {
