@@ -208,12 +208,10 @@
     }
 
     .card {
-      background: var(--bg-card);
+      background: rgba(15, 18, 32, 0.92);
       border: 1px solid var(--border-default);
       border-radius: 20px;
       padding: 24px;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
     }
 
     .card-header {
@@ -1107,15 +1105,6 @@
       height: 4px;
     }
 
-    .vanta-bg {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.72;
-      transition: opacity 0.35s ease;
-    }
-
     .feed-view {
       position: fixed;
       inset: 0;
@@ -1548,8 +1537,6 @@
 
 <body>
 
-  <div class="vanta-bg" id="vanta-bg" aria-hidden="true"></div>
-
   <div class="page-wrapper">
 
     <div class="top-bar">
@@ -1806,7 +1793,8 @@
       <div class="feature-card">
         <div class="feature-head">
           <span class="feature-icon green" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M2 12h4l3-7 4 14 3-7h6" />
             </svg>
           </span>
@@ -1841,8 +1829,6 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.fog.min.js" defer></script>
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
     // Resolve backend base URL so the app works whether served by FastAPI (:8000),
@@ -2401,7 +2387,6 @@
       document.getElementById('feed-title').textContent = heading;
       document.getElementById('feed-view').classList.add('active');
       document.body.style.overflow = 'hidden';
-      destroyVanta();
       if (state.activeJobId) window.location.hash = `feed=${state.activeJobId}`;
       const backBtn = document.getElementById('feed-back-btn');
       if (backBtn) backBtn.focus();
@@ -2414,7 +2399,6 @@
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
       stopAllPlayback();
-      initVanta();
       if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
         lastFocusedEl.focus();
       }
@@ -2719,46 +2703,10 @@
       }
     }
 
-    let vantaEffect = null;
-
-    function destroyVanta() {
-      if (vantaEffect) {
-        try { vantaEffect.destroy(); } catch { }
-        vantaEffect = null;
-      }
-    }
-
-    function initVanta() {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      if (document.getElementById('feed-view').classList.contains('active')) return;
-      if (!window.VANTA || !window.VANTA.FOG) return;
-      destroyVanta();
-      const isLight = document.documentElement.dataset.theme === 'light';
-      vantaEffect = window.VANTA.FOG({
-        el: '#vanta-bg',
-        mouseControls: true,
-        touchControls: false,
-        gyroControls: false,
-        minHeight: 200.0,
-        minWidth: 200.0,
-        scale: 1.0,
-        scaleMobile: 0.7,
-        highlightColor: isLight ? 0xdbeafe : 0x1d4ed8,
-        midtoneColor: isLight ? 0xe0e7ff : 0x312e81,
-        lowlightColor: isLight ? 0xf8fafc : 0x020617,
-        baseColor: isLight ? 0xf8fafc : 0x020617,
-        blurFactor: 0.7,
-        speed: 0.9,
-      });
-    }
-
-    window.addEventListener('beforeunload', destroyVanta);
-
     function applyTheme(theme) {
       document.documentElement.dataset.theme = theme;
       const lbl = document.getElementById('theme-label');
       if (lbl) lbl.textContent = theme === 'light' ? 'Dark Mode' : 'Light Mode';
-      initVanta();
     }
 
     function toggleTheme() {
@@ -2770,7 +2718,6 @@
     applyTheme(localStorage.getItem('ts_theme') || 'dark');
 
     document.addEventListener('DOMContentLoaded', () => {
-      initVanta();
       checkHealth();
       loadJobs();
       if (window.location.hash.startsWith('#feed=')) {
