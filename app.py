@@ -8,6 +8,7 @@ from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -53,6 +54,7 @@ if _legacy_jobs.exists() and not (JOBS_DIR / "jobs_index.json").exists():
     shutil.copytree(_legacy_jobs, JOBS_DIR, dirs_exist_ok=True)
 
 app = FastAPI(title="Tutorial Shorts Repurposer API", version="1.0.0")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -61,6 +63,7 @@ app.add_middleware(
 )
 
 job_manager = JobManager(JOBS_DIR)
+_INDEX_CACHE: tuple[float, str] = (0.0, "")
 
 
 class InspectRequest(BaseModel):
@@ -78,10 +81,14 @@ class CreateJobRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 async def serve_frontend():
+    global _INDEX_CACHE
     index_file = BASE_DIR / "index.html"
     if not index_file.exists():
         raise HTTPException(status_code=404, detail="index.html not found")
-    return HTMLResponse(content=index_file.read_text(encoding="utf-8"))
+    mtime = index_file.stat().st_mtime
+    if _INDEX_CACHE[0] != mtime:
+        _INDEX_CACHE = (mtime, index_file.read_text(encoding="utf-8"))
+    return HTMLResponse(content=_INDEX_CACHE[1])
 
 
 @app.get("/api/health")

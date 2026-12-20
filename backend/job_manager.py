@@ -47,7 +47,7 @@ class JobManager:
 
     def _save_index(self) -> None:
         self.index_file.write_text(
-            json.dumps(self.jobs, indent=2),
+            json.dumps(self.jobs, separators=(",", ":")),
             encoding="utf-8",
         )
 
@@ -75,10 +75,11 @@ class JobManager:
         for q in list(self.subscribers.get(job_id, [])):
             q.put_nowait(msg)
 
-    def _update_job(self, job_id: str, **fields: Any) -> dict[str, Any]:
+    def _update_job(self, job_id: str, persist: bool = True, **fields: Any) -> dict[str, Any]:
         job = self.jobs[job_id]
         job.update(fields)
-        self._save_index()
+        if persist:
+            self._save_index()
         return job
 
     def delete_job(self, job_id: str) -> bool:
