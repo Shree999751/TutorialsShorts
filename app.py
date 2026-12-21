@@ -7,8 +7,6 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from typing import Optional
-
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -40,6 +38,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path.home() / ".tutorial_shorts"
 JOBS_DIR = DATA_DIR / "jobs"
 UPLOADS_DIR = DATA_DIR / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 PRO_SECRET = get_pro_secret(DATA_DIR)
 
 
@@ -79,7 +78,6 @@ class RestoreProRequest(BaseModel):
     email: str
 
 
-UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_COOKIES_BYTES = 1024 * 1024
 VALID_DURATIONS = {"30", "60", "90", "full"}

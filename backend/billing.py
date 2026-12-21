@@ -17,9 +17,10 @@ PRO_PRICE_CENTS = 100  # $1.00 / month
 
 
 def get_pro_secret(data_dir: Path) -> bytes:
-    env_secret = os.environ.get("PRO_SECRET")
+    env_secret = os.environ.get("PRO_TOKEN_SECRET") or os.environ.get("PRO_SECRET")
     if env_secret:
-        return env_secret.encode("utf-8")
+        return env_secret.strip().encode("utf-8")
+    data_dir.mkdir(parents=True, exist_ok=True)
     secret_file = data_dir / ".pro_secret"
     if secret_file.exists():
         return secret_file.read_bytes().strip()
