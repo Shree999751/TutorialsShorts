@@ -143,6 +143,175 @@
       color: var(--text-primary);
     }
 
+    .top-bar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pro-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.42);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #93c5fd;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+    }
+
+    .pro-pill:hover {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: #60a5fa;
+    }
+
+    .pro-pill.is-pro {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .pro-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(9, 9, 11, 0.78);
+      backdrop-filter: blur(8px);
+    }
+
+    .pro-modal.open {
+      display: flex;
+    }
+
+    .pro-dialog {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-default);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      color: var(--text-primary);
+    }
+
+    .pro-dialog-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .pro-dialog-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .pro-price-tag {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #60a5fa;
+    }
+
+    .pro-perks {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      margin: 14px 0 18px;
+      padding: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .pro-perks li::before {
+      content: '✓ ';
+      color: #10b981;
+      font-weight: 700;
+    }
+
+    .pro-cta-btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.15s ease;
+    }
+
+    .pro-cta-btn:hover:not(:disabled) {
+      opacity: 0.94;
+    }
+
+    .pro-cta-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .pro-restore-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-default);
+    }
+
+    .pro-restore-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .pro-restore-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pro-restore-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-default);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      color: var(--text-primary);
+      font-family: inherit;
+    }
+
+    .pro-restore-input:focus-visible,
+    .pro-pill:focus-visible,
+    .pro-cta-btn:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 2px;
+    }
+
+    .pro-active-note {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 13px;
+      color: #6ee7b7;
+      margin-bottom: 14px;
+    }
+
     .badge {
       display: inline-flex;
       align-items: center;
@@ -1499,6 +1668,27 @@
       box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
     }
 
+    [data-theme="light"] .pro-pill {
+      background: rgba(37, 99, 235, 0.1);
+      color: #1d4ed8;
+      border-color: rgba(37, 99, 235, 0.32);
+    }
+
+    [data-theme="light"] .pro-pill.is-pro {
+      background: rgba(5, 150, 105, 0.1);
+      color: #047857;
+      border-color: rgba(5, 150, 105, 0.35);
+    }
+
+    [data-theme="light"] .pro-price-tag {
+      color: #2563eb;
+    }
+
+    [data-theme="light"] .pro-active-note {
+      color: #065f46;
+      background: rgba(16, 185, 129, 0.14);
+    }
+
     [data-theme="light"] .dur-time,
     [data-theme="light"] .style-name,
     [data-theme="light"] .pill-btn.active,
@@ -1564,9 +1754,14 @@
         </svg>
         Tutorial Shorts Repurposer
       </div>
-      <button type="button" class="theme-btn" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle color theme">
-        <span id="theme-label">Light Mode</span>
-      </button>
+      <div class="top-bar-actions">
+        <button type="button" class="pro-pill" id="pro-pill-btn" onclick="openProModal()">
+          <span id="pro-pill-label">Pro • $1/mo</span>
+        </button>
+        <button type="button" class="theme-btn" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle color theme">
+          <span id="theme-label">Light Mode</span>
+        </button>
+      </div>
     </div>
 
     <section class="hero">
@@ -1825,6 +2020,41 @@
 
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
+  <!-- ─── PRO SUBSCRIPTION MODAL ($1/MONTH STRIPE) ─── -->
+  <div class="pro-modal" id="pro-modal" role="dialog" aria-modal="true" aria-labelledby="pro-modal-title"
+    onclick="if (event.target === this) closeProModal()">
+    <div class="pro-dialog">
+      <div class="pro-dialog-head">
+        <div>
+          <h2 class="pro-dialog-title" id="pro-modal-title">Tutorial Shorts Pro</h2>
+          <span class="pro-price-tag">$1 / month • Cancel anytime</span>
+        </div>
+        <button type="button" class="btn-sm" onclick="closeProModal()" aria-label="Close Pro modal">✕</button>
+      </div>
+
+      <div class="pro-active-note" id="pro-active-note" hidden></div>
+
+      <ul class="pro-perks">
+        <li>Download clean 9:16 vertical MP4 reels offline</li>
+        <li>Export synced .SRT captions for any tutorial short</li>
+        <li>Unlimited downloads powered by Stripe Billing</li>
+      </ul>
+
+      <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
+        Subscribe $1/month with Stripe
+      </button>
+
+      <div class="pro-restore-box">
+        <label class="pro-restore-label" for="pro-restore-email">Already subscribed? Restore on this device:</label>
+        <div class="pro-restore-row">
+          <input type="email" id="pro-restore-email" class="pro-restore-input" placeholder="you@example.com"
+            autocomplete="email" />
+          <button type="button" class="btn-sm" id="pro-restore-btn" onclick="restoreProSubscription()">Restore</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ─── SECOND PAGE: SCROLLABLE REELS FEED ─── -->
   <div class="feed-view" id="feed-view" role="dialog" aria-modal="true" aria-labelledby="feed-title">
     <div class="feed-topbar">
@@ -1876,6 +2106,8 @@
       eventSource: null,
       playbackRate: 1,
       muted: false,
+      isPro: false,
+      proEmail: null,
       preferEmbed: window.location.protocol !== 'file:' && !['127.0.0.1', 'localhost'].includes(window.location.hostname),
     };
 
@@ -2479,6 +2711,11 @@
     }
 
     document.addEventListener('keydown', (e) => {
+      const proModal = document.getElementById('pro-modal');
+      if (e.key === 'Escape' && proModal && proModal.classList.contains('open')) {
+        closeProModal();
+        return;
+      }
       if (!document.getElementById('feed-view').classList.contains('active')) return;
       if (e.key === 'ArrowDown') { e.preventDefault(); scrollFeed(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); scrollFeed(-1); }
@@ -2552,13 +2789,202 @@
       });
     }
 
+    function setProState(active, email) {
+      state.isPro = Boolean(active);
+      state.proEmail = email || null;
+      const pill = document.getElementById('pro-pill-btn');
+      const label = document.getElementById('pro-pill-label');
+      const activeNote = document.getElementById('pro-active-note');
+      const checkoutBtn = document.getElementById('pro-checkout-btn');
+      if (pill && label) {
+        pill.classList.toggle('is-pro', state.isPro);
+        label.textContent = state.isPro ? 'Pro Active' : 'Pro • $1/mo';
+      }
+      if (activeNote && checkoutBtn) {
+        if (state.isPro) {
+          activeNote.hidden = false;
+          activeNote.textContent = state.proEmail
+            ? `Active Pro subscription (${state.proEmail}). All MP4 & SRT downloads are unlocked.`
+            : 'Active Pro subscription. All MP4 & SRT downloads are unlocked.';
+          checkoutBtn.style.display = 'none';
+        } else {
+          activeNote.hidden = true;
+          checkoutBtn.style.display = '';
+        }
+      }
+      document.querySelectorAll('.ts-dl-btn').forEach(btn => {
+        if (!btn.disabled) btn.textContent = state.isPro ? 'Download' : 'Download Pro';
+      });
+      document.querySelectorAll('.ts-dl-mp4').forEach(btn => {
+        if (!btn.disabled) btn.textContent = state.isPro ? 'MP4' : 'MP4 Pro';
+      });
+      document.querySelectorAll('.ts-dl-srt').forEach(btn => {
+        if (!btn.disabled) btn.textContent = state.isPro ? 'SRT' : 'SRT Pro';
+      });
+    }
+
+    function openProModal() {
+      const modal = document.getElementById('pro-modal');
+      if (!modal) return;
+      modal.classList.add('open');
+      const emailInput = document.getElementById('pro-restore-email');
+      if (emailInput && !state.isPro) setTimeout(() => emailInput.focus(), 40);
+    }
+
+    function closeProModal() {
+      const modal = document.getElementById('pro-modal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    async function refreshProStatus() {
+      try {
+        const res = await fetch(apiUrl('/api/pro/status'), { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          setProState(data.pro, data.email);
+        }
+      } catch {
+        // ignore offline check
+      }
+    }
+
+    async function verifyProSessionFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get('pro_session');
+      const canceled = params.get('pro_canceled');
+      if (!sessionId && !canceled) return;
+      params.delete('pro_session');
+      params.delete('pro_canceled');
+      const cleanQuery = params.toString();
+      const cleanUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : '') + window.location.hash;
+      history.replaceState(null, '', cleanUrl);
+
+      if (canceled) {
+        showToast('Stripe checkout canceled.', 'info');
+        return;
+      }
+      if (sessionId) {
+        try {
+          const res = await fetch(apiUrl(`/api/pro/verify?session_id=${encodeURIComponent(sessionId)}`), {
+            credentials: 'include',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || 'Could not verify subscription.');
+          setProState(true, data.email);
+          closeProModal();
+          showToast('Tutorial Shorts Pro ($1/mo) activated!', 'success');
+        } catch (err) {
+          showToast(err.message || 'Verification failed.', 'error');
+        }
+      }
+    }
+
+    async function startProCheckout() {
+      const btn = document.getElementById('pro-checkout-btn');
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Opening Stripe Checkout...';
+      try {
+        const res = await fetch(apiUrl('/api/pro/checkout'), {
+          method: 'POST',
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Could not start Stripe Checkout.');
+        window.location.href = data.url;
+      } catch (err) {
+        showToast(err.message || 'Checkout unavailable.', 'error');
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    }
+
+    async function restoreProSubscription() {
+      const input = document.getElementById('pro-restore-email');
+      const btn = document.getElementById('pro-restore-btn');
+      const email = (input ? input.value : '').trim();
+      if (!email) {
+        showToast('Enter your Stripe billing email first.', 'error');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Checking...';
+      try {
+        const res = await fetch(apiUrl('/api/pro/restore'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'No active subscription found.');
+        setProState(true, data.email);
+        closeProModal();
+        showToast('Pro subscription restored!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Restore failed.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Restore';
+      }
+    }
+
+    async function handleProLinkDownload(ev, url, filename, btn) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      if (!state.isPro) {
+        openProModal();
+        return false;
+      }
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch(url, { credentials: 'include' });
+        if (res.status === 402) {
+          setProState(false, null);
+          openProModal();
+          throw new Error('Pro subscription ($1/month) required to download.');
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || 'Download failed');
+        }
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(objUrl);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+      return false;
+    }
+
     async function downloadEmbedReel(ev, jobId, index, btn) {
       if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      if (!state.isPro) {
+        openProModal();
+        return;
+      }
       const orig = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Preparing MP4...';
       try {
-        const res = await fetch(apiUrl(`/api/jobs/${jobId}/reels/${index}/render-download`));
+        const res = await fetch(apiUrl(`/api/jobs/${jobId}/reels/${index}/render-download`), {
+          credentials: 'include',
+        });
+        if (res.status === 402) {
+          setProState(false, null);
+          openProModal();
+          throw new Error('Pro subscription ($1/month) required to download.');
+        }
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.detail || 'Download failed');
@@ -2647,7 +3073,7 @@
                    <button type="button" class="btn-sm btn-ctrl short-play-btn">Pause</button>
                    <button type="button" class="btn-sm btn-ctrl short-mute-btn">Mute</button>
                    <button type="button" class="btn-sm btn-ctrl short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
-                   <button type="button" class="btn-sm btn-ctrl primary" onclick="downloadEmbedReel(event, '${state.activeJobId}', ${reel.index}, this)">Download</button>
+                   <button type="button" class="btn-sm btn-ctrl primary ts-dl-btn" onclick="downloadEmbedReel(event, '${state.activeJobId}', ${reel.index}, this)">${state.isPro ? 'Download' : 'Download Pro'}</button>
                  </div>
                  <span class="short-timer">0:00 / ${fmtSec(reel.duration)}</span>
                </div>
@@ -2656,8 +3082,8 @@
         ${isEmbed ? '' : `
         <div class="feed-actions-float">
           <button type="button" class="btn-sm btn-ctrl short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
-          <a class="btn-sm btn-ctrl primary" href="${apiUrl(reel.download_url)}" download>MP4</a>
-          <a class="btn-sm btn-ctrl" href="${apiUrl(reel.srt_url)}" download>SRT</a>
+          <button type="button" class="btn-sm btn-ctrl primary ts-dl-mp4" onclick="handleProLinkDownload(event, '${apiUrl(reel.download_url)}', 'short_${state.activeJobId}_part_${reel.index}.mp4', this)">${state.isPro ? 'MP4' : 'MP4 Pro'}</button>
+          <button type="button" class="btn-sm btn-ctrl ts-dl-srt" onclick="handleProLinkDownload(event, '${apiUrl(reel.srt_url)}', 'short_${state.activeJobId}_part_${reel.index}.srt', this)">${state.isPro ? 'SRT' : 'SRT Pro'}</button>
         </div>`}
         <div class="feed-overlay-bottom">
           <div class="feed-step-title">${escapeHtml(reel.title)}</div>
@@ -2799,6 +3225,8 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       checkHealth();
+      refreshProStatus();
+      verifyProSessionFromUrl();
       loadJobs();
       if (window.location.hash.startsWith('#feed=')) {
         const jid = window.location.hash.slice(6);

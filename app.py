@@ -7,11 +7,24 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from typing import Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
+
+from backend.billing import (
+    PRO_COOKIE_NAME,
+    create_checkout_session,
+    get_pro_secret,
+    restore_subscription_by_email,
+    sign_pro_token,
+    stripe_configured,
+    verify_checkout_session,
+    verify_pro_token,
+)
 
 from backend.job_manager import JobManager
 from backend.processor import (
@@ -27,6 +40,43 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path.home() / ".tutorial_shorts"
 JOBS_DIR = DATA_DIR / "jobs"
 UPLOADS_DIR = DATA_DIR / "uploads"
+PRO_SECRET = get_pro_secret(DATA_DIR)
+
+
+def _public_base_url(request: Request) -> str:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}"
+
+
+def _get_pro_payload(request: Request) -> Optional[dict]:
+    token = request.cookies.get(PRO_COOKIE_NAME) or request.headers.get("x-pro-token")
+    return verify_pro_token(token, PRO_SECRET)
+
+
+def _require_pro(request: Request) -> dict:
+    payload = _get_pro_payload(request)
+    if not payload:
+        raise HTTPException(
+            status_code=402,
+            detail="Pro subscription ($1/month) required to download shorts.",
+        )
+    return payload
+
+
+def _set_pro_cookie(response: JSONResponse, token: str, request: Request) -> None:
+    response.set_cookie(
+        key=PRO_COOKIE_NAME,
+        value=token,
+        max_age=32 * 86400,
+        httponly=True,
+        samesite="lax",
+        secure=_public_base_url(request).startswith("https://"),
+    )
+
+
+class RestoreProRequest(BaseModel):
+    email: str
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_COOKIES_BYTES = 1024 * 1024
@@ -305,7 +355,8 @@ async def stream_clip_reel(job_id: str, index: int):
 
 
 @app.get("/api/jobs/{job_id}/reels/{index}/render-download")
-async def render_and_download_reel(job_id: str, index: int):
+async def render_and_download_reel(job_id: str, index: int, request: Request):
+    _require_pro(request)
     job = job_manager.get_job(_safe_job_id(job_id))
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -370,7 +421,8 @@ async def serve_reel(job_id: str, filename: str):
 
 
 @app.get("/api/reels/{job_id}/{filename}/download")
-async def download_reel(job_id: str, filename: str):
+async def download_reel(job_id: str, filename: str, request: Request):
+    _require_pro(request)
     safe_name = Path(filename).name
     file_path = JOBS_DIR / _safe_job_id(job_id) / safe_name
     if not file_path.exists():
@@ -383,7 +435,8 @@ async def download_reel(job_id: str, filename: str):
 
 
 @app.get("/api/reels/{job_id}/{filename}/srt")
-async def download_reel_srt(job_id: str, filename: str):
+async def download_reel_srt(job_id: str, filename: str, request: Request):
+    _require_pro(request)
     safe_stem = Path(filename).stem
     srt_path = JOBS_DIR / _safe_job_id(job_id) / f"{safe_stem}.srt"
     if not srt_path.exists():
@@ -393,6 +446,63 @@ async def download_reel_srt(job_id: str, filename: str):
         media_type="text/plain; charset=utf-8",
         filename=f"short_{job_id}_{safe_stem}.srt",
     )
+
+
+@app.get("/api/pro/status")
+async def pro_status(request: Request):
+    payload = _get_pro_payload(request)
+    return {
+        "pro": bool(payload),
+        "email": payload.get("email") if payload else None,
+        "price": "$1/month",
+        "stripe_configured": stripe_configured(),
+    }
+
+
+@app.post("/api/pro/checkout")
+async def pro_checkout(request: Request):
+    if not stripe_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Stripe billing is not configured on the server yet (missing STRIPE_SECRET_KEY).",
+        )
+    try:
+        checkout_url = create_checkout_session(_public_base_url(request))
+        return {"url": checkout_url}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/api/pro/verify")
+async def pro_verify(session_id: str, request: Request):
+    if not stripe_configured():
+        raise HTTPException(status_code=503, detail="Stripe billing is not configured.")
+    try:
+        email, sub_id = verify_checkout_session(session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=402, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    token = sign_pro_token(email=email, sub_id=sub_id, secret=PRO_SECRET)
+    response = JSONResponse({"pro": True, "email": email})
+    _set_pro_cookie(response, token, request)
+    return response
+
+
+@app.post("/api/pro/restore")
+async def pro_restore(body: RestoreProRequest, request: Request):
+    if not stripe_configured():
+        raise HTTPException(status_code=503, detail="Stripe billing is not configured.")
+    try:
+        email, sub_id = restore_subscription_by_email(body.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    token = sign_pro_token(email=email, sub_id=sub_id, secret=PRO_SECRET)
+    response = JSONResponse({"pro": True, "email": email})
+    _set_pro_cookie(response, token, request)
+    return response
 
 
 if __name__ == "__main__":
