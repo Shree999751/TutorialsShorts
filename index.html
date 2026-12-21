@@ -527,6 +527,10 @@
       font-family: inherit;
       transition: all 0.2s ease;
       min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
     }
 
     .tab-btn:hover {
@@ -1916,7 +1920,14 @@
       <div class="card">
         <div class="source-tabs" role="tablist" aria-label="Video source">
           <button class="tab-btn active" role="tab" aria-selected="true" data-tab="youtube"
-            onclick="switchSourceTab('youtube')">YouTube URL</button>
+            onclick="switchSourceTab('youtube')">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#ef4444"
+                d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8z" />
+              <polygon fill="#ffffff" points="9.75 15.02 15.75 12 9.75 8.98 9.75 15.02" />
+            </svg>
+            YouTube URL
+          </button>
           <button class="tab-btn" role="tab" aria-selected="false" data-tab="upload"
             onclick="switchSourceTab('upload')">Upload Video</button>
         </div>
