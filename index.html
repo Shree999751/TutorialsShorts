@@ -147,7 +147,8 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .pro-pill {
@@ -1616,6 +1617,33 @@
 
     @media (max-width: 640px) {
 
+      .top-bar {
+        gap: 8px;
+      }
+
+      .badge {
+        font-size: 12px;
+        padding: 5px 10px;
+        gap: 6px;
+        white-space: nowrap;
+      }
+
+      .badge-sub {
+        display: none;
+      }
+
+      .top-bar-actions {
+        gap: 6px;
+      }
+
+      .pro-pill,
+      .theme-btn {
+        padding: 5px 10px;
+        font-size: 11.5px;
+        line-height: 1.2;
+        white-space: nowrap;
+      }
+
       .card,
       .feed-topbar,
       .feed-pill {
@@ -1860,7 +1888,7 @@
           <rect x="7" y="2" width="10" height="20" rx="2" />
           <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none" />
         </svg>
-        Tutorial Shorts Repurposer
+        Tutorial Shorts <span class="badge-sub">Repurposer</span>
       </div>
       <div class="top-bar-actions">
         <button type="button" class="pro-pill" id="pro-pill-btn" onclick="openProModal()">
