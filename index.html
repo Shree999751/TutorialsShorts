@@ -153,28 +153,39 @@
     .pro-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: rgba(59, 130, 246, 0.14);
-      border: 1px solid rgba(59, 130, 246, 0.42);
+      gap: 7px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-default);
       border-radius: 999px;
       padding: 6px 12px;
       font-size: 12px;
-      font-weight: 700;
-      color: #93c5fd;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
       cursor: pointer;
       font-family: inherit;
       transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
     }
 
     .pro-pill:hover {
-      background: rgba(59, 130, 246, 0.22);
-      border-color: #60a5fa;
+      border-color: var(--border-hover);
+    }
+
+    .pro-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      flex-shrink: 0;
     }
 
     .pro-pill.is-pro {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(16, 185, 129, 0.45);
-      color: #6ee7b7;
+      border-color: rgba(34, 197, 94, 0.4);
+      color: var(--text-primary);
+    }
+
+    .pro-pill.is-pro .pro-pill-dot {
+      background: var(--accent-green);
     }
 
     .pro-modal {
@@ -185,8 +196,7 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      background: rgba(9, 9, 11, 0.78);
-      backdrop-filter: blur(8px);
+      background: rgba(2, 6, 23, 0.78);
     }
 
     .pro-modal.open {
@@ -195,73 +205,149 @@
 
     .pro-dialog {
       width: 100%;
-      max-width: 420px;
-      background: var(--bg-card);
-      border: 1px solid var(--border-default);
-      border-radius: 18px;
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      max-width: 400px;
+      background: #0c1222;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
       color: var(--text-primary);
+      animation: proDialogIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes proDialogIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
 
     .pro-dialog-head {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
 
     .pro-dialog-title {
-      font-size: 19px;
-      font-weight: 800;
+      font-size: 16px;
+      font-weight: 700;
       letter-spacing: -0.02em;
     }
 
-    .pro-price-tag {
-      display: inline-block;
-      margin-top: 4px;
+    .pro-close-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid var(--border-default);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .pro-close-btn:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+
+    .pro-plan-bar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-default);
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+
+    .pro-price-figure {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .pro-price-period {
       font-size: 13px;
-      font-weight: 700;
-      color: #60a5fa;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-left: 3px;
     }
 
-    .pro-perks {
-      list-style: none;
+    .pro-plan-note {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .pro-specs {
       display: grid;
-      gap: 8px;
-      margin: 14px 0 18px;
+      gap: 10px;
+      margin: 0 0 18px;
       padding: 0;
-      font-size: 13.5px;
-      color: var(--text-secondary);
+      list-style: none;
     }
 
-    .pro-perks li::before {
-      content: '✓ ';
-      color: #10b981;
-      font-weight: 700;
+    .pro-spec-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .pro-spec-icon {
+      color: var(--text-muted);
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .pro-spec-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .pro-spec-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
     }
 
     .pro-cta-btn {
       width: 100%;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      background: #2563eb;
       color: #ffffff;
-      font-size: 14px;
-      font-weight: 700;
+      font-size: 13.5px;
+      font-weight: 600;
       font-family: inherit;
       cursor: pointer;
-      transition: opacity 0.2s ease, transform 0.15s ease;
+      transition: background-color 0.15s ease, transform 0.1s ease;
     }
 
     .pro-cta-btn:hover:not(:disabled) {
-      opacity: 0.94;
+      background: #1d4ed8;
     }
 
     .pro-cta-btn:disabled {
-      opacity: 0.6;
+      opacity: 0.65;
       cursor: wait;
     }
 
@@ -274,6 +360,7 @@
     .pro-restore-label {
       display: block;
       font-size: 12px;
+      font-weight: 500;
       color: var(--text-muted);
       margin-bottom: 8px;
     }
@@ -286,29 +373,34 @@
     .pro-restore-input {
       flex: 1;
       min-width: 0;
-      background: var(--bg-card-inner);
+      background: rgba(0, 0, 0, 0.35);
       border: 1px solid var(--border-default);
-      border-radius: 10px;
-      padding: 9px 11px;
+      border-radius: 8px;
+      padding: 8px 11px;
       font-size: 13px;
       color: var(--text-primary);
       font-family: inherit;
     }
 
+    .pro-restore-input::placeholder {
+      color: var(--text-muted);
+    }
+
     .pro-restore-input:focus-visible,
     .pro-pill:focus-visible,
+    .pro-close-btn:focus-visible,
     .pro-cta-btn:focus-visible {
-      outline: 2px solid #60a5fa;
+      outline: 2px solid var(--accent-blue);
       outline-offset: 2px;
     }
 
     .pro-active-note {
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      font-size: 13px;
-      color: #6ee7b7;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      font-size: 12.5px;
+      color: #86efac;
       margin-bottom: 14px;
     }
 
@@ -1669,24 +1761,40 @@
     }
 
     [data-theme="light"] .pro-pill {
-      background: rgba(37, 99, 235, 0.1);
-      color: #1d4ed8;
-      border-color: rgba(37, 99, 235, 0.32);
+      background: #ffffff;
+      color: #0f172a;
+      border-color: var(--border-default);
     }
 
     [data-theme="light"] .pro-pill.is-pro {
-      background: rgba(5, 150, 105, 0.1);
-      color: #047857;
-      border-color: rgba(5, 150, 105, 0.35);
+      border-color: rgba(22, 163, 74, 0.45);
     }
 
-    [data-theme="light"] .pro-price-tag {
-      color: #2563eb;
+    [data-theme="light"] .pro-modal {
+      background: rgba(15, 23, 42, 0.48);
+    }
+
+    [data-theme="light"] .pro-dialog {
+      background: #ffffff;
+      border-color: rgba(15, 23, 42, 0.14);
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+    }
+
+    [data-theme="light"] .pro-plan-bar {
+      background: #f8fafc;
+    }
+
+    [data-theme="light"] .pro-restore-input {
+      background: #f1f5f9;
+    }
+
+    [data-theme="light"] .pro-restore-input::placeholder {
+      color: #475569;
     }
 
     [data-theme="light"] .pro-active-note {
-      color: #065f46;
-      background: rgba(16, 185, 129, 0.14);
+      color: #166534;
+      background: rgba(34, 197, 94, 0.12);
     }
 
     [data-theme="light"] .dur-time,
@@ -1756,7 +1864,8 @@
       </div>
       <div class="top-bar-actions">
         <button type="button" class="pro-pill" id="pro-pill-btn" onclick="openProModal()">
-          <span id="pro-pill-label">Pro • $1/mo</span>
+          <span class="pro-pill-dot" aria-hidden="true"></span>
+          <span id="pro-pill-label">Pro · $1/mo</span>
         </button>
         <button type="button" class="theme-btn" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle color theme">
           <span id="theme-label">Light Mode</span>
@@ -2025,29 +2134,65 @@
     onclick="if (event.target === this) closeProModal()">
     <div class="pro-dialog">
       <div class="pro-dialog-head">
-        <div>
-          <h2 class="pro-dialog-title" id="pro-modal-title">Tutorial Shorts Pro</h2>
-          <span class="pro-price-tag">$1 / month • Cancel anytime</span>
-        </div>
-        <button type="button" class="btn-sm" onclick="closeProModal()" aria-label="Close Pro modal">✕</button>
+        <h2 class="pro-dialog-title" id="pro-modal-title">Offline Exports</h2>
+        <button type="button" class="pro-close-btn" onclick="closeProModal()" aria-label="Close Pro modal">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
 
       <div class="pro-active-note" id="pro-active-note" hidden></div>
 
-      <ul class="pro-perks">
-        <li>Download clean 9:16 vertical MP4 reels offline</li>
-        <li>Export synced .SRT captions for any tutorial short</li>
-        <li>Unlimited downloads powered by Stripe Billing</li>
+      <div class="pro-plan-bar">
+        <div>
+          <span class="pro-price-figure">$1</span>
+          <span class="pro-price-period">/ month</span>
+        </div>
+        <span class="pro-plan-note">Cancel anytime via Stripe</span>
+      </div>
+
+      <ul class="pro-specs">
+        <li class="pro-spec-item">
+          <svg class="pro-spec-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <div>
+            <div class="pro-spec-title">720×1280 MP4 reel downloads</div>
+            <div class="pro-spec-sub">Save cropped 9:16 clips locally for any YouTube or uploaded tutorial.</div>
+          </div>
+        </li>
+        <li class="pro-spec-item">
+          <svg class="pro-spec-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M7 15h4M13 15h4M7 11h10" />
+          </svg>
+          <div>
+            <div class="pro-spec-title">Synced .SRT subtitle export</div>
+            <div class="pro-spec-sub">Download timed caption files alongside every generated part.</div>
+          </div>
+        </li>
       </ul>
 
       <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
-        Subscribe $1/month with Stripe
+        <span id="pro-checkout-label">Continue with Stripe — $1/mo</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
       </button>
 
       <div class="pro-restore-box">
-        <label class="pro-restore-label" for="pro-restore-email">Already subscribed? Restore on this device:</label>
+        <label class="pro-restore-label" for="pro-restore-email">Already subscribed? Restore with your Stripe email</label>
         <div class="pro-restore-row">
-          <input type="email" id="pro-restore-email" class="pro-restore-input" placeholder="you@example.com"
+          <input type="email" id="pro-restore-email" class="pro-restore-input" placeholder="billing@domain.com"
             autocomplete="email" />
           <button type="button" class="btn-sm" id="pro-restore-btn" onclick="restoreProSubscription()">Restore</button>
         </div>
@@ -2798,7 +2943,7 @@
       const checkoutBtn = document.getElementById('pro-checkout-btn');
       if (pill && label) {
         pill.classList.toggle('is-pro', state.isPro);
-        label.textContent = state.isPro ? 'Pro Active' : 'Pro • $1/mo';
+        label.textContent = state.isPro ? 'Pro Active' : 'Pro · $1/mo';
       }
       if (activeNote && checkoutBtn) {
         if (state.isPro) {
@@ -2881,9 +3026,10 @@
 
     async function startProCheckout() {
       const btn = document.getElementById('pro-checkout-btn');
-      const orig = btn.textContent;
+      const label = document.getElementById('pro-checkout-label');
+      const orig = label ? label.textContent : btn.textContent;
       btn.disabled = true;
-      btn.textContent = 'Opening Stripe Checkout...';
+      if (label) label.textContent = 'Connecting to Stripe...';
       try {
         const res = await fetch(apiUrl('/api/pro/checkout'), {
           method: 'POST',
@@ -2895,7 +3041,7 @@
       } catch (err) {
         showToast(err.message || 'Checkout unavailable.', 'error');
         btn.disabled = false;
-        btn.textContent = orig;
+        if (label) label.textContent = orig;
       }
     }
 
