@@ -2129,7 +2129,7 @@
 
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- ─── PRO SUBSCRIPTION MODAL ($1/MONTH STRIPE) ─── -->
+  <!-- ─── PRO SUBSCRIPTION MODAL ($1/MONTH DODO PAYMENTS) ─── -->
   <div class="pro-modal" id="pro-modal" role="dialog" aria-modal="true" aria-labelledby="pro-modal-title"
     onclick="if (event.target === this) closeProModal()">
     <div class="pro-dialog">
@@ -2151,7 +2151,7 @@
           <span class="pro-price-figure">$1</span>
           <span class="pro-price-period">/ month</span>
         </div>
-        <span class="pro-plan-note">Cancel anytime via Stripe</span>
+        <span class="pro-plan-note">Cancel anytime · UPI &amp; Cards</span>
       </div>
 
       <ul class="pro-specs">
@@ -2181,7 +2181,7 @@
       </ul>
 
       <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
-        <span id="pro-checkout-label">Continue with Stripe — $1/mo</span>
+        <span id="pro-checkout-label">Subscribe — $1/mo</span>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="5" y1="12" x2="19" y2="12" />
@@ -2190,7 +2190,7 @@
       </button>
 
       <div class="pro-restore-box">
-        <label class="pro-restore-label" for="pro-restore-email">Already subscribed? Restore with your Stripe email</label>
+        <label class="pro-restore-label" for="pro-restore-email">Already subscribed? Restore with your billing email</label>
         <div class="pro-restore-row">
           <input type="email" id="pro-restore-email" class="pro-restore-input" placeholder="billing@domain.com"
             autocomplete="email" />
@@ -2995,22 +2995,24 @@
 
     async function verifyProSessionFromUrl() {
       const params = new URLSearchParams(window.location.search);
-      const sessionId = params.get('pro_session');
-      const canceled = params.get('pro_canceled');
-      if (!sessionId && !canceled) return;
-      params.delete('pro_session');
-      params.delete('pro_canceled');
+      const isReturn = params.has('dodo_return') || params.has('subscription_id') || params.has('payment_id');
+      if (!isReturn) return;
+      const subId = params.get('subscription_id') || '';
+      const payId = params.get('payment_id') || '';
+      const retStatus = (params.get('status') || '').toLowerCase();
+      ['dodo_return', 'subscription_id', 'payment_id', 'status'].forEach(k => params.delete(k));
       const cleanQuery = params.toString();
       const cleanUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : '') + window.location.hash;
       history.replaceState(null, '', cleanUrl);
 
-      if (canceled) {
-        showToast('Stripe checkout canceled.', 'info');
+      if (retStatus === 'cancelled' || retStatus === 'failed') {
+        showToast('Checkout was not completed.', 'info');
         return;
       }
-      if (sessionId) {
+      if (subId || payId) {
         try {
-          const res = await fetch(apiUrl(`/api/pro/verify?session_id=${encodeURIComponent(sessionId)}`), {
+          const qs = new URLSearchParams({ subscription_id: subId, payment_id: payId });
+          const res = await fetch(apiUrl(`/api/pro/verify?${qs.toString()}`), {
             credentials: 'include',
           });
           const data = await res.json().catch(() => ({}));
@@ -3029,14 +3031,14 @@
       const label = document.getElementById('pro-checkout-label');
       const orig = label ? label.textContent : btn.textContent;
       btn.disabled = true;
-      if (label) label.textContent = 'Connecting to Stripe...';
+      if (label) label.textContent = 'Opening checkout...';
       try {
         const res = await fetch(apiUrl('/api/pro/checkout'), {
           method: 'POST',
           credentials: 'include',
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || 'Could not start Stripe Checkout.');
+        if (!res.ok) throw new Error(data.detail || 'Could not start checkout.');
         window.location.href = data.url;
       } catch (err) {
         showToast(err.message || 'Checkout unavailable.', 'error');

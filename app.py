@@ -16,11 +16,11 @@ from pydantic import BaseModel
 from backend.billing import (
     PRO_COOKIE_NAME,
     create_checkout_session,
+    dodo_configured,
     get_pro_secret,
     restore_subscription_by_email,
     sign_pro_token,
-    stripe_configured,
-    verify_checkout_session,
+    verify_checkout_result,
     verify_pro_token,
 )
 
@@ -462,16 +462,17 @@ async def pro_status(request: Request):
         "pro": bool(payload),
         "email": payload.get("email") if payload else None,
         "price": "$1/month",
-        "stripe_configured": stripe_configured(),
+        "provider": "dodopayments",
+        "billing_configured": dodo_configured(),
     }
 
 
 @app.post("/api/pro/checkout")
 async def pro_checkout(request: Request):
-    if not stripe_configured():
+    if not dodo_configured():
         raise HTTPException(
             status_code=503,
-            detail="Stripe billing is not configured on the server yet (missing STRIPE_SECRET_KEY).",
+            detail="Dodo Payments is not configured yet (set DODO_PAYMENTS_API_KEY and DODO_PRODUCT_ID).",
         )
     try:
         checkout_url = create_checkout_session(_public_base_url(request))
@@ -481,11 +482,11 @@ async def pro_checkout(request: Request):
 
 
 @app.get("/api/pro/verify")
-async def pro_verify(session_id: str, request: Request):
-    if not stripe_configured():
-        raise HTTPException(status_code=503, detail="Stripe billing is not configured.")
+async def pro_verify(request: Request, subscription_id: str = "", payment_id: str = ""):
+    if not dodo_configured():
+        raise HTTPException(status_code=503, detail="Dodo Payments is not configured.")
     try:
-        email, sub_id = verify_checkout_session(session_id)
+        email, sub_id = verify_checkout_result(subscription_id=subscription_id, payment_id=payment_id)
     except ValueError as exc:
         raise HTTPException(status_code=402, detail=str(exc))
     except Exception as exc:
@@ -498,8 +499,8 @@ async def pro_verify(session_id: str, request: Request):
 
 @app.post("/api/pro/restore")
 async def pro_restore(body: RestoreProRequest, request: Request):
-    if not stripe_configured():
-        raise HTTPException(status_code=503, detail="Stripe billing is not configured.")
+    if not dodo_configured():
+        raise HTTPException(status_code=503, detail="Dodo Payments is not configured.")
     try:
         email, sub_id = restore_subscription_by_email(body.email)
     except ValueError as exc:

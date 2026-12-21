@@ -11,9 +11,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Optional
 
-STRIPE_API = "https://api.stripe.com/v1"
+DODO_LIVE_API = "https://live.dodopayments.com"
+DODO_TEST_API = "https://test.dodopayments.com"
 PRO_COOKIE_NAME = "ts_pro_token"
-PRO_PRICE_CENTS = 100  # $1.00 / month
+PRO_PRICE_LABEL = "$1/month"
 
 
 def get_pro_secret(data_dir: Path) -> bytes:
@@ -29,12 +30,24 @@ def get_pro_secret(data_dir: Path) -> bytes:
     return token
 
 
-def stripe_secret_key() -> str:
-    return os.environ.get("STRIPE_SECRET_KEY", "").strip()
+def dodo_api_key() -> str:
+    return os.environ.get("DODO_PAYMENTS_API_KEY", "").strip()
 
 
-def stripe_configured() -> bool:
-    return bool(stripe_secret_key())
+def dodo_product_id() -> str:
+    return os.environ.get("DODO_PRODUCT_ID", "").strip()
+
+
+def dodo_configured() -> bool:
+    return bool(dodo_api_key() and dodo_product_id())
+
+
+def dodo_base_url() -> str:
+    env = os.environ.get("DODO_PAYMENTS_ENVIRONMENT", "").strip().lower()
+    key = dodo_api_key()
+    if env == "test_mode" or key.startswith("dodo_test_"):
+        return DODO_TEST_API
+    return DODO_LIVE_API
 
 
 def sign_pro_token(email: str, sub_id: str, secret: bytes, days: int = 32) -> str:
@@ -66,19 +79,19 @@ def verify_pro_token(token: Optional[str], secret: bytes) -> Optional[dict[str, 
         return None
 
 
-def _stripe_request(method: str, path: str, form_data: Optional[dict[str, str]] = None) -> dict[str, Any]:
-    key = stripe_secret_key()
+def _dodo_request(method: str, path: str, payload: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    key = dodo_api_key()
     if not key:
-        raise RuntimeError("Stripe is not configured. Set STRIPE_SECRET_KEY in environment variables.")
-    auth = base64.b64encode(f"{key}:".encode("utf-8")).decode("ascii")
-    body = urllib.parse.urlencode(form_data).encode("utf-8") if form_data else None
+        raise RuntimeError("Dodo Payments is not configured (missing DODO_PAYMENTS_API_KEY).")
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
     req = urllib.request.Request(
-        f"{STRIPE_API}{path}",
+        f"{dodo_base_url()}{path}",
         data=body,
         method=method,
         headers={
-            "Authorization": f"Basic {auth}",
-            "Content-Type": "application/x-www-form-urlencoded",
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "User-Agent": "TutorialShorts/1.0",
         },
     )
     try:
@@ -87,53 +100,73 @@ def _stripe_request(method: str, path: str, form_data: Optional[dict[str, str]] 
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")
         try:
-            msg = json.loads(err_body).get("error", {}).get("message") or err_body
+            err_json = json.loads(err_body)
+            msg = err_json.get("message") or err_json.get("error") or err_body
         except Exception:
             msg = err_body
-        raise RuntimeError(f"Stripe error: {msg}")
+        raise RuntimeError(f"Dodo Payments error ({exc.code}): {msg}")
 
 
 def create_checkout_session(base_url: str) -> str:
+    product_id = dodo_product_id()
+    if not product_id:
+        raise RuntimeError("Dodo Payments is missing DODO_PRODUCT_ID.")
     base = base_url.rstrip("/")
-    data = {
-        "mode": "subscription",
-        "success_url": f"{base}/?pro_session={{CHECKOUT_SESSION_ID}}",
-        "cancel_url": f"{base}/?pro_canceled=1",
-        "line_items[0][price_data][currency]": "usd",
-        "line_items[0][price_data][unit_amount]": str(PRO_PRICE_CENTS),
-        "line_items[0][price_data][recurring][interval]": "month",
-        "line_items[0][price_data][product_data][name]": "Tutorial Shorts Pro",
-        "line_items[0][price_data][product_data][description]": "Unlimited MP4 & SRT reel downloads",
-        "line_items[0][quantity]": "1",
-    }
-    res = _stripe_request("POST", "/checkout/sessions", data)
-    url = res.get("url")
+    res = _dodo_request(
+        "POST",
+        "/checkouts",
+        {
+            "product_cart": [{"product_id": product_id, "quantity": 1}],
+            "return_url": f"{base}/?dodo_return=1",
+        },
+    )
+    url = res.get("checkout_url") or res.get("url")
     if not url:
-        raise RuntimeError("Stripe did not return a Checkout URL.")
+        raise RuntimeError("Dodo Payments did not return a checkout_url.")
     return url
 
 
-def verify_checkout_session(session_id: str) -> tuple[str, str]:
-    safe_id = urllib.parse.quote(session_id.strip(), safe="")
-    sess = _stripe_request("GET", f"/checkout/sessions/{safe_id}")
-    if sess.get("payment_status") != "paid" and sess.get("status") != "complete":
-        raise RuntimeError("Subscription payment is not completed yet.")
-    email = (sess.get("customer_details") or {}).get("email") or sess.get("customer_email") or "pro@member"
-    sub_id = str(sess.get("subscription") or sess.get("id") or "")
-    return email, sub_id
+def verify_checkout_result(subscription_id: str = "", payment_id: str = "") -> tuple[str, str]:
+    sub_id = subscription_id.strip()
+    pay_id = payment_id.strip()
+    if sub_id:
+        safe_sub = urllib.parse.quote(sub_id, safe="")
+        sub = _dodo_request("GET", f"/subscriptions/{safe_sub}")
+        if sub.get("status") == "active":
+            email = (sub.get("customer") or {}).get("email") or "pro@member"
+            return str(email), str(sub.get("subscription_id") or sub_id)
+        if not pay_id:
+            raise ValueError(f"Subscription is not active yet (status: {sub.get('status')}).")
+
+    if pay_id:
+        safe_pay = urllib.parse.quote(pay_id, safe="")
+        pay = _dodo_request("GET", f"/payments/{safe_pay}")
+        if pay.get("status") != "succeeded":
+            raise ValueError(f"Payment has not succeeded yet (status: {pay.get('status')}).")
+        email = (pay.get("customer") or {}).get("email") or pay.get("customer_email") or "pro@member"
+        resolved_sub = str(pay.get("subscription_id") or sub_id or pay_id)
+        return str(email), resolved_sub
+
+    raise ValueError("Missing subscription_id or payment_id.")
 
 
 def restore_subscription_by_email(email: str) -> tuple[str, str]:
-    q_email = urllib.parse.quote(email.strip().lower(), safe="")
-    customers = _stripe_request("GET", f"/customers?email={q_email}&limit=5").get("data", [])
+    clean_email = email.strip().lower()
+    if not clean_email:
+        raise ValueError("Please enter a valid email address.")
+    q_email = urllib.parse.quote(clean_email, safe="")
+    cust_res = _dodo_request("GET", f"/customers?email={q_email}")
+    customers = cust_res.get("items") or cust_res.get("data") or []
     for cust in customers:
-        cid = cust.get("id")
+        cid = cust.get("customer_id") or cust.get("id")
         if not cid:
             continue
-        subs = _stripe_request("GET", f"/subscriptions?customer={cid}&status=active&limit=5").get("data", [])
-        if subs:
-            return cust.get("email") or email.strip().lower(), subs[0]["id"]
-        trialing = _stripe_request("GET", f"/subscriptions?customer={cid}&status=trialing&limit=5").get("data", [])
-        if trialing:
-            return cust.get("email") or email.strip().lower(), trialing[0]["id"]
-    raise RuntimeError("No active $1/month Pro subscription found for that email.")
+        safe_cid = urllib.parse.quote(str(cid), safe="")
+        sub_res = _dodo_request("GET", f"/subscriptions?customer_id={safe_cid}")
+        subs = sub_res.get("items") or sub_res.get("data") or []
+        for sub in subs:
+            if sub.get("status") == "active":
+                resolved_email = (sub.get("customer") or {}).get("email") or cust.get("email") or clean_email
+                resolved_id = sub.get("subscription_id") or sub.get("id") or cid
+                return str(resolved_email), str(resolved_id)
+    raise ValueError("No active Pro subscription found for that email.")
