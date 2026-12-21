@@ -77,6 +77,8 @@ def _set_pro_cookie(response: JSONResponse, token: str, request: Request) -> Non
 
 class RestoreProRequest(BaseModel):
     email: str
+
+
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_COOKIES_BYTES = 1024 * 1024
@@ -145,9 +147,16 @@ async def serve_frontend():
     )
 
 
-@app.get("/api/health")
+@app.api_route("/ping", methods=["GET", "HEAD"])
+async def ping():
+    return {"ok": True}
+
+
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health_check():
-    deps = check_dependencies()
+    if not hasattr(health_check, "_deps"):
+        health_check._deps = check_dependencies()
+    deps = health_check._deps
     cookies_exists = (BASE_DIR / "cookies.txt").exists()
     return {
         "status": "ok" if (deps["ffmpeg"] and deps["yt_dlp"]) else "degraded",
