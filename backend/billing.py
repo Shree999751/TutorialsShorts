@@ -15,7 +15,7 @@ DODO_LIVE_API = "https://live.dodopayments.com"
 DODO_TEST_API = "https://test.dodopayments.com"
 RAZORPAY_API = "https://api.razorpay.com/v1"
 PRO_COOKIE_NAME = "ts_pro_token"
-PRO_INR_PAISE = int(os.environ.get("RAZORPAY_INR_PAISE", "8500"))
+PRO_INR_PAISE = int(os.environ.get("RAZORPAY_INR_PAISE", "9400"))
 
 
 def get_pro_secret(data_dir: Path) -> bytes:

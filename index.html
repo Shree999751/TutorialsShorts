@@ -2377,7 +2377,7 @@
       <div class="pro-summary-card" id="pro-plan-bar">
         <div class="pro-summary-top">
           <div class="pro-price-wrap">
-            <span class="pro-price-figure" id="pro-price-figure">₹85</span>
+            <span class="pro-price-figure" id="pro-price-figure">₹94</span>
             <span class="pro-price-period">/ month</span>
           </div>
           <div class="currency-slider" id="pro-currency-slider" data-currency="INR" role="group" aria-label="Select currency">
@@ -2408,7 +2408,7 @@
       </div>
 
       <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
-        <span id="pro-checkout-label">Unlock Downloads — ₹85/mo</span>
+        <span id="pro-checkout-label">Unlock Downloads — ₹94/mo</span>
       </button>
 
       <div class="pro-restore-row-quiet">
@@ -3184,9 +3184,9 @@
         b.classList.toggle('active', b.dataset.curr === state.currency);
       });
       if (state.currency === 'INR') {
-        if (fig) fig.textContent = '₹85';
+        if (fig) fig.textContent = '₹94';
         if (note) note.innerHTML = `${RAZORPAY_LOGO_SVG}<span>Razorpay · UPI &amp; Cards</span>`;
-        if (cta) cta.textContent = 'Unlock Downloads — ₹85/mo';
+        if (cta) cta.textContent = 'Unlock Downloads — ₹94/mo';
       } else {
         if (fig) fig.textContent = '$1';
         if (note) note.innerHTML = `${DODO_LOGO_SVG}<span>Dodo · Cards &amp; Apple Pay</span>`;
