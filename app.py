@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import re
+import secrets
 import shutil
 import uuid
 from pathlib import Path
@@ -44,6 +45,25 @@ JOBS_DIR = DATA_DIR / "jobs"
 UPLOADS_DIR = DATA_DIR / "uploads"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 PRO_SECRET = get_pro_secret(DATA_DIR)
+CLIENT_COOKIE_NAME = "ts_uid"
+
+
+def _get_or_create_client_id(request: Request) -> tuple[str, bool]:
+    raw = (request.cookies.get(CLIENT_COOKIE_NAME) or "").strip()
+    if re.fullmatch(r"[a-f0-9]{16,32}", raw):
+        return raw, False
+    return secrets.token_hex(16), True
+
+
+def _set_client_cookie(response: JSONResponse, client_id: str, request: Request) -> None:
+    response.set_cookie(
+        key=CLIENT_COOKIE_NAME,
+        value=client_id,
+        max_age=365 * 86400,
+        httponly=True,
+        samesite="lax",
+        secure=_public_base_url(request).startswith("https://"),
+    )
 
 
 def _public_base_url(request: Request) -> str:
@@ -216,7 +236,7 @@ async def inspect_url(req: InspectRequest):
 
 
 @app.post("/api/jobs")
-async def create_job(req: CreateJobRequest):
+async def create_job(req: CreateJobRequest, request: Request):
     _validate_options(req.target_duration, req.style, req.crop_mode)
     if req.source_type == "youtube":
         if not req.url or not normalize_youtube_url(req.url):
@@ -224,6 +244,7 @@ async def create_job(req: CreateJobRequest):
     elif req.source_type != "sample":
         raise HTTPException(status_code=400, detail="Invalid source_type. Use 'youtube' or 'sample', or /api/upload.")
 
+    client_id, is_new = _get_or_create_client_id(request)
     job = await job_manager.create_and_start_job(
         source_type=req.source_type,
         url=req.url,
@@ -231,12 +252,17 @@ async def create_job(req: CreateJobRequest):
         style=req.style,
         crop_mode=req.crop_mode,
         captions_enabled=req.captions_enabled,
+        owner_id=client_id,
     )
-    return job
+    response = JSONResponse(job)
+    if is_new:
+        _set_client_cookie(response, client_id, request)
+    return response
 
 
 @app.post("/api/upload")
 async def create_upload_job(
+    request: Request,
     file: UploadFile = File(...),
     target_duration: str = Form("60"),
     style: str = Form("cleantech"),
@@ -261,6 +287,7 @@ async def create_upload_job(
         temp_path.unlink(missing_ok=True)
         raise
 
+    client_id, is_new = _get_or_create_client_id(request)
     job = await job_manager.create_and_start_job(
         source_type="upload",
         upload_path=temp_path,
@@ -269,13 +296,21 @@ async def create_upload_job(
         style=style,
         crop_mode=crop_mode,
         captions_enabled=captions_enabled,
+        owner_id=client_id,
     )
-    return job
+    response = JSONResponse(job)
+    if is_new:
+        _set_client_cookie(response, client_id, request)
+    return response
 
 
 @app.get("/api/jobs")
-async def list_jobs():
-    return {"jobs": job_manager.list_jobs()}
+async def list_jobs(request: Request):
+    client_id, is_new = _get_or_create_client_id(request)
+    response = JSONResponse({"jobs": job_manager.list_jobs(owner_id=client_id)})
+    if is_new:
+        _set_client_cookie(response, client_id, request)
+    return response
 
 
 @app.get("/api/jobs/{job_id}")
@@ -287,8 +322,9 @@ async def get_job(job_id: str):
 
 
 @app.delete("/api/jobs/{job_id}")
-async def delete_job(job_id: str):
-    deleted = job_manager.delete_job(_safe_job_id(job_id))
+async def delete_job(job_id: str, request: Request):
+    client_id, _ = _get_or_create_client_id(request)
+    deleted = job_manager.delete_job(_safe_job_id(job_id), owner_id=client_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Job not found")
     return {"deleted": True, "id": job_id}

@@ -52,9 +52,12 @@ class JobManager:
             encoding="utf-8",
         )
 
-    def list_jobs(self) -> list[dict[str, Any]]:
+    def list_jobs(self, owner_id: Optional[str] = None) -> list[dict[str, Any]]:
+        jobs = self.jobs.values()
+        if owner_id is not None:
+            jobs = [j for j in jobs if j.get("owner_id") == owner_id]
         return sorted(
-            self.jobs.values(),
+            jobs,
             key=lambda j: j.get("created_at", 0),
             reverse=True,
         )
@@ -83,8 +86,10 @@ class JobManager:
             self._save_index()
         return job
 
-    def delete_job(self, job_id: str) -> bool:
+    def delete_job(self, job_id: str, owner_id: Optional[str] = None) -> bool:
         if job_id not in self.jobs:
+            return False
+        if owner_id is not None and self.jobs[job_id].get("owner_id") != owner_id:
             return False
         job_dir = self.jobs_root / job_id
         if job_dir.exists():
@@ -103,6 +108,7 @@ class JobManager:
         style: str = "cleantech",
         crop_mode: str = "center",
         captions_enabled: bool = True,
+        owner_id: Optional[str] = None,
     ) -> dict[str, Any]:
         job_id = uuid.uuid4().hex[:10]
         job_dir = self.jobs_root / job_id
@@ -110,6 +116,7 @@ class JobManager:
 
         job = {
             "id": job_id,
+            "owner_id": owner_id,
             "source_type": source_type,
             "url": url,
             "title": upload_name or url or "Tutorial Short",

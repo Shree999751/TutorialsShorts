@@ -2722,11 +2722,12 @@
           fd.append('style', state.style);
           fd.append('crop_mode', state.cropMode);
           fd.append('captions_enabled', String(captionsEnabled));
-          res = await fetch(apiUrl('/api/upload'), { method: 'POST', body: fd });
+          res = await fetch(apiUrl('/api/upload'), { method: 'POST', credentials: 'include', body: fd });
         } else {
           res = await fetch(apiUrl('/api/jobs'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify({
               source_type: state.sourceType,
               url: document.getElementById('youtube-url').value.trim(),
@@ -3758,7 +3759,7 @@
 
     async function loadJobs() {
       try {
-        const res = await fetch(apiUrl('/api/jobs'));
+        const res = await fetch(apiUrl('/api/jobs'), { credentials: 'include' });
         const data = await res.json();
         const list = document.getElementById('history-list');
         const jobs = data.jobs || [];
@@ -3820,7 +3821,7 @@
     }
 
     async function deleteJob(jobId) {
-      await fetch(apiUrl(`/api/jobs/${jobId}`), { method: 'DELETE' });
+      await fetch(apiUrl(`/api/jobs/${jobId}`), { method: 'DELETE', credentials: 'include' });
       if (state.activeJobId === jobId) {
         state.activeJobId = null;
         clearReelsGrid();
