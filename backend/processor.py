@@ -192,7 +192,7 @@ async def fetch_youtube_oembed(url: str) -> dict:
                 r'"chapterRenderer":\{"title":\{"simpleText":"([^"]+)"\},"timeRangeStartMillis":(\d+)',
                 html,
             )
-            for idx, (ch_title, ms_str) in enumerate(ch_matches[:360]):
+            for idx, (ch_title, ms_str) in enumerate(ch_matches):
                 start_s = int(ms_str) / 1000.0
                 end_s = int(ch_matches[idx + 1][1]) / 1000.0 if idx + 1 < len(ch_matches) else (duration or 1800.0)
                 chapters.append({"title": ch_title, "start_time": start_s, "end_time": end_s})
@@ -372,7 +372,7 @@ def plan_segments(
     raw_segments: list[tuple[str, float, float]] = []
 
     if target_duration == "full" and chapters:
-        for idx, ch in enumerate(chapters[:360]):
+        for idx, ch in enumerate(chapters):
             start = max(0.0, float(ch.get("start_time", 0)))
             end = float(ch.get("end_time", 0)) or (
                 float(chapters[idx + 1]["start_time"]) if idx + 1 < len(chapters) else total_duration
@@ -384,7 +384,7 @@ def plan_segments(
         if total_duration <= seg_len:
             raw_segments.append(("Full Tutorial Highlight", 0.0, total_duration))
         else:
-            count = min(360, max(1, math.ceil(total_duration / seg_len)))
+            count = max(1, math.ceil(total_duration / seg_len))
             for i in range(count):
                 start = round(i * seg_len, 2)
                 dur = round(min(seg_len, total_duration - start), 2)
