@@ -10,7 +10,6 @@ from typing import Any, Optional
 
 from backend.processor import (
     SegmentPlan,
-    create_sample_tutorial,
     download_youtube_section,
     download_youtube_subtitles,
     download_youtube_video,
@@ -280,29 +279,6 @@ class JobManager:
                     duration=total_duration,
                     progress=35,
                     message="Analyzing uploaded video...",
-                )
-                self._emit(job_id, "meta", meta)
-
-            elif source_type == "sample":
-                source_path = job_dir / "sample_source.mp4"
-                meta = await create_sample_tutorial(source_path)
-                total_duration = meta["duration"]
-                chapters = meta["chapters"]
-                cues = [
-                    {"start": 0.5, "end": 5.5, "text": "Step 1: Initialize FastAPI & FFmpeg"},
-                    {"start": 6.0, "end": 11.5, "text": "Zero fake delays — pure real-time streaming"},
-                    {"start": 12.5, "end": 18.0, "text": "Step 2: Smart 9:16 vertical auto-reframe"},
-                    {"start": 18.5, "end": 23.5, "text": "Keeps speakers and code centered"},
-                    {"start": 24.5, "end": 30.0, "text": "Step 3: Burn-in dynamic captions"},
-                    {"start": 30.5, "end": 35.5, "text": "Export MP4 & SRT shorts instantly"},
-                ]
-                self._update_job(
-                    job_id,
-                    title=meta["title"],
-                    uploader=meta["uploader"],
-                    duration=total_duration,
-                    progress=35,
-                    message="Sample tutorial ready. Segmenting...",
                 )
                 self._emit(job_id, "meta", meta)
 

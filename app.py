@@ -158,7 +158,7 @@ class InspectRequest(BaseModel):
 
 
 class CreateJobRequest(BaseModel):
-    source_type: str = "youtube"  # "youtube" | "sample"
+    source_type: str = "youtube"  # "youtube"
     url: Optional[str] = None
     target_duration: str = "60"
     style: str = "cleantech"
@@ -241,8 +241,8 @@ async def create_job(req: CreateJobRequest, request: Request):
     if req.source_type == "youtube":
         if not req.url or not normalize_youtube_url(req.url):
             raise HTTPException(status_code=400, detail="Please enter a valid YouTube URL.")
-    elif req.source_type != "sample":
-        raise HTTPException(status_code=400, detail="Invalid source_type. Use 'youtube' or 'sample', or /api/upload.")
+    else:
+        raise HTTPException(status_code=400, detail="Invalid source_type. Use 'youtube' or /api/upload.")
 
     client_id, is_new = _get_or_create_client_id(request)
     job = await job_manager.create_and_start_job(
