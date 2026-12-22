@@ -300,7 +300,7 @@
       z-index: 1;
       border: none;
       background: transparent;
-      padding: 8px 10px;
+      padding: 8px 8px;
       font-size: 13px;
       font-weight: 600;
       font-family: inherit;
@@ -308,6 +308,11 @@
       cursor: pointer;
       transition: color 0.18s ease;
       font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
     }
 
     .currency-opt.active {
@@ -318,14 +323,23 @@
 
     .pro-plan-bar {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
       padding: 11px 13px;
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border-default);
       border-radius: 10px;
       margin-bottom: 12px;
+    }
+
+    .pro-price-wrap {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .pro-price-figure {
@@ -340,13 +354,22 @@
       font-size: 12.5px;
       font-weight: 500;
       color: var(--text-muted);
-      margin-left: 3px;
     }
 
-    .pro-plan-note {
+    .pro-plan-gateway {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 12px;
       color: var(--text-muted);
-      text-align: right;
+      white-space: nowrap;
+    }
+
+    .gw-icon {
+      width: 15px;
+      height: 15px;
+      border-radius: 3px;
+      flex-shrink: 0;
     }
 
     .pro-cta-btn {
@@ -1740,6 +1763,46 @@
         min-height: 42px;
         padding: 8px 12px;
       }
+
+      .pro-modal {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      .pro-dialog {
+        max-width: 100%;
+        border-radius: 18px 18px 0 0;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        padding: 18px 16px max(22px, env(safe-area-inset-bottom));
+        max-height: 90dvh;
+        overflow-y: auto;
+      }
+
+      .pro-close-btn {
+        min-width: 44px;
+        min-height: 44px;
+      }
+
+      .currency-opt {
+        min-height: 42px;
+        font-size: 12.5px;
+      }
+
+      .pro-restore-input {
+        font-size: 16px;
+        min-height: 44px;
+      }
+
+      .pro-cta-btn {
+        min-height: 46px;
+      }
+
+      #pro-restore-btn {
+        min-height: 40px;
+        padding: 8px 14px;
+      }
     }
 
     @media (max-width: 480px) {
@@ -2263,16 +2326,29 @@
 
       <div class="currency-slider" id="pro-currency-slider" data-currency="INR" role="group" aria-label="Select currency">
         <div class="currency-thumb" aria-hidden="true"></div>
-        <button type="button" class="currency-opt active" data-curr="INR" onclick="setBillingCurrency('INR')">₹ INR (India)</button>
-        <button type="button" class="currency-opt" data-curr="USD" onclick="setBillingCurrency('USD')">$ USD (Global)</button>
+        <button type="button" class="currency-opt active" data-curr="INR" onclick="setBillingCurrency('INR')">
+          <svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5" fill="#072654" />
+            <path d="M14.5 5 9 13h4.2L10.5 19 17 10.5h-4.3L14.5 5z" fill="#3395FF" />
+          </svg>
+          ₹ INR (India)
+        </button>
+        <button type="button" class="currency-opt" data-curr="USD" onclick="setBillingCurrency('USD')">
+          <svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5" fill="#111827" />
+            <circle cx="12" cy="12" r="7" fill="#A3E635" />
+            <circle cx="14" cy="10.5" r="1.4" fill="#111827" />
+          </svg>
+          $ USD (Global)
+        </button>
       </div>
 
-      <div class="pro-plan-bar">
-        <div>
+      <div class="pro-plan-bar" id="pro-plan-bar">
+        <div class="pro-price-wrap">
           <span class="pro-price-figure" id="pro-price-figure">₹85</span>
           <span class="pro-price-period">/ month</span>
         </div>
-        <span class="pro-plan-note" id="pro-plan-note">≈ $1 USD · Razorpay UPI &amp; Cards</span>
+        <span class="pro-plan-gateway" id="pro-plan-note"></span>
       </div>
 
       <input type="email" id="pro-restore-email" class="pro-restore-input" style="width:100%"
@@ -3037,6 +3113,9 @@
       return state.isPro ? label : `${label}${PRO_CROWN_SVG}`;
     }
 
+    const RAZORPAY_LOGO_SVG = `<svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#072654"/><path d="M14.5 5 9 13h4.2L10.5 19 17 10.5h-4.3L14.5 5z" fill="#3395FF"/></svg>`;
+    const DODO_LOGO_SVG = `<svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#111827"/><circle cx="12" cy="12" r="7" fill="#A3E635"/><circle cx="14" cy="10.5" r="1.4" fill="#111827"/></svg>`;
+
     function setBillingCurrency(curr) {
       state.currency = curr === 'INR' ? 'INR' : 'USD';
       const slider = document.getElementById('pro-currency-slider');
@@ -3049,11 +3128,11 @@
       });
       if (state.currency === 'INR') {
         if (fig) fig.textContent = '₹85';
-        if (note) note.textContent = '≈ $1 USD · Razorpay UPI & Cards';
+        if (note) note.innerHTML = `${RAZORPAY_LOGO_SVG}<span>Razorpay · UPI &amp; Cards</span>`;
         if (cta) cta.textContent = 'Unlock for ₹85/mo';
       } else {
         if (fig) fig.textContent = '$1';
-        if (note) note.textContent = '≈ ₹85 INR · Dodo Cards & Apple Pay';
+        if (note) note.innerHTML = `${DODO_LOGO_SVG}<span>Dodo · Cards &amp; Apple Pay</span>`;
         if (cta) cta.textContent = 'Unlock for $1/mo';
       }
     }
@@ -3076,6 +3155,9 @@
       const label = document.getElementById('pro-pill-label');
       const activeNote = document.getElementById('pro-active-note');
       const checkoutBtn = document.getElementById('pro-checkout-btn');
+      const slider = document.getElementById('pro-currency-slider');
+      const planBar = document.getElementById('pro-plan-bar');
+      const legalNote = document.getElementById('pro-legal-note');
       if (pill && label) {
         pill.classList.toggle('is-pro', state.isPro);
         label.textContent = state.isPro ? 'Pro Active' : 'Pro · $1/mo';
@@ -3087,9 +3169,15 @@
             ? `Active Pro (${state.proEmail}). All MP4 & SRT downloads are unlocked.`
             : 'Active Pro. All MP4 & SRT downloads are unlocked.';
           checkoutBtn.style.display = 'none';
+          if (slider) slider.style.display = 'none';
+          if (planBar) planBar.style.display = 'none';
+          if (legalNote) legalNote.style.display = 'none';
         } else {
           activeNote.hidden = true;
           checkoutBtn.style.display = '';
+          if (slider) slider.style.display = '';
+          if (planBar) planBar.style.display = '';
+          if (legalNote) legalNote.style.display = '';
         }
       }
       document.querySelectorAll('.ts-dl-btn').forEach(btn => {
