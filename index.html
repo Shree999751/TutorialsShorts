@@ -3815,18 +3815,51 @@
       document.getElementById('output-count').textContent = `${count} reel${count === 1 ? '' : 's'}`;
     }
 
+    function getLocalJobs() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('ts_recent_jobs') || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalJobs(jobs) {
+      try {
+        localStorage.setItem('ts_recent_jobs', JSON.stringify((jobs || []).slice(0, 15)));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+
+    function upsertLocalJob(job) {
+      if (!job || !job.id) return;
+      const list = getLocalJobs().filter(j => j.id !== job.id);
+      list.unshift(job);
+      saveLocalJobs(list);
+    }
+
     async function loadJobs() {
       try {
         const res = await fetch(apiUrl('/api/jobs'), { credentials: 'include' });
         const data = await res.json();
+        const serverJobs = data.jobs || [];
+        const localJobs = getLocalJobs();
+        const merged = [...serverJobs];
+        localJobs.forEach(lj => {
+          if (lj.source_type === 'youtube' && !merged.some(sj => sj.id === lj.id)) {
+            merged.push(lj);
+          }
+        });
+        saveLocalJobs(merged);
+
         const list = document.getElementById('history-list');
-        const jobs = data.jobs || [];
-        if (!jobs.length) {
+        if (!merged.length) {
           list.innerHTML = '<p class="empty-msg">No tutorials converted yet.</p>';
           return;
         }
         list.innerHTML = '';
-        jobs.forEach(job => {
+        merged.forEach(job => {
           const item = document.createElement('div');
           item.className = `history-item ${job.id === state.activeJobId ? 'active' : ''}`;
           item.setAttribute('role', 'button');
@@ -3860,13 +3893,56 @@
       state.activeJobId = jobId;
       clearReelsGrid();
       openFeedView('Opening Tutorial...');
-      const res = await fetch(apiUrl(`/api/jobs/${jobId}`));
-      if (!res.ok) {
+      let job = null;
+      try {
+        const res = await fetch(apiUrl(`/api/jobs/${jobId}`));
+        if (res.ok) {
+          job = await res.json();
+        }
+      } catch {
+        // fall through to local recovery
+      }
+
+      if (!job) {
+        const cached = getLocalJobs().find(j => j.id === jobId);
+        if (cached && cached.source_type === 'youtube' && cached.url) {
+          try {
+            const r = await fetch(apiUrl('/api/jobs'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                source_type: 'youtube',
+                url: cached.url,
+                target_duration: cached.target_duration || '60',
+                style: cached.style || 'cleantech',
+                crop_mode: cached.crop_mode || 'center',
+                captions_enabled: cached.captions_enabled !== undefined ? Boolean(cached.captions_enabled) : true,
+              }),
+            });
+            if (r.ok) {
+              job = await r.json();
+              saveLocalJobs([job, ...getLocalJobs().filter(j => j.id !== jobId && j.id !== job.id)]);
+              state.activeJobId = job.id;
+            }
+          } catch {
+            // fall back to cached reels if offline
+          }
+          if (!job && cached.reels && cached.reels.length) {
+            job = cached;
+          }
+        }
+      }
+
+      if (!job) {
+        saveLocalJobs(getLocalJobs().filter(j => j.id !== jobId));
         closeFeedView();
-        showToast('Could not load tutorial.', 'error');
+        loadJobs();
+        showToast('Tutorial expired after server restart.', 'error');
         return;
       }
-      const job = await res.json();
+
+      upsertLocalJob(job);
       state.activeDuration = Number(job.duration || 0);
       state.syncedJobId = null;
       state.activeStyle = job.style || state.style;
@@ -3876,7 +3952,7 @@
       openFeedView(job.title || 'Tutorial Reels');
       renderReels(job.reels || []);
       if (job.status === 'processing' || job.status === 'queued') {
-        subscribeToJob(jobId);
+        subscribeToJob(job.id);
       } else {
         setProgress(job.progress || 100, job.message || job.status);
       }
@@ -3884,7 +3960,8 @@
     }
 
     async function deleteJob(jobId) {
-      await fetch(apiUrl(`/api/jobs/${jobId}`), { method: 'DELETE', credentials: 'include' });
+      saveLocalJobs(getLocalJobs().filter(j => j.id !== jobId));
+      await fetch(apiUrl(`/api/jobs/${jobId}`), { method: 'DELETE', credentials: 'include' }).catch(() => { });
       if (state.activeJobId === jobId) {
         state.activeJobId = null;
         clearReelsGrid();
