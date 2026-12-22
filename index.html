@@ -206,8 +206,8 @@
 
     .pro-dialog {
       width: 100%;
-      max-width: 400px;
-      background: #0c1222;
+      max-width: 392px;
+      background: #0b1120;
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 14px;
       padding: 20px;
@@ -232,13 +232,20 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 10px;
     }
 
     .pro-dialog-title {
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 700;
       letter-spacing: -0.02em;
+    }
+
+    .pro-dialog-lead {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin-bottom: 16px;
     }
 
     .pro-close-btn {
@@ -249,7 +256,7 @@
       height: 30px;
       border-radius: 8px;
       background: transparent;
-      border: 1px solid var(--border-default);
+      border: 1px solid transparent;
       color: var(--text-muted);
       cursor: pointer;
       transition: border-color 0.15s ease, color 0.15s ease;
@@ -260,20 +267,67 @@
       color: var(--text-primary);
     }
 
+    /* ─── CURRENCY SLIDER (INR <-> USD) ─── */
+    .currency-slider {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-default);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .currency-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      height: calc(100% - 6px);
+      border-radius: 7px;
+      background: #f8fafc;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .currency-slider[data-currency="USD"] .currency-thumb {
+      transform: translateX(100%);
+    }
+
+    .currency-opt {
+      position: relative;
+      z-index: 1;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.18s ease;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .currency-opt.active {
+      color: #0f172a;
+    }
+
     .pro-plan-bar {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 14px;
+      padding: 11px 13px;
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border-default);
       border-radius: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .pro-price-figure {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 700;
       letter-spacing: -0.03em;
       font-variant-numeric: tabular-nums;
@@ -281,7 +335,7 @@
     }
 
     .pro-price-period {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 500;
       color: var(--text-muted);
       margin-left: 3px;
@@ -290,39 +344,7 @@
     .pro-plan-note {
       font-size: 12px;
       color: var(--text-muted);
-    }
-
-    .pro-specs {
-      display: grid;
-      gap: 10px;
-      margin: 0 0 18px;
-      padding: 0;
-      list-style: none;
-    }
-
-    .pro-spec-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
-    .pro-spec-icon {
-      color: var(--text-muted);
-      margin-top: 2px;
-      flex-shrink: 0;
-    }
-
-    .pro-spec-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-primary);
-      line-height: 1.35;
-    }
-
-    .pro-spec-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.4;
+      text-align: right;
     }
 
     .pro-cta-btn {
@@ -332,30 +354,55 @@
       justify-content: center;
       gap: 8px;
       padding: 11px 16px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
-      background: #2563eb;
-      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      background: #f8fafc;
+      color: #0f172a;
       font-size: 13.5px;
-      font-weight: 600;
+      font-weight: 700;
       font-family: inherit;
       cursor: pointer;
-      transition: background-color 0.15s ease, transform 0.1s ease;
+      margin-top: 10px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
     }
 
     .pro-cta-btn:hover:not(:disabled) {
-      background: #1d4ed8;
+      opacity: 0.92;
     }
 
     .pro-cta-btn:disabled {
-      opacity: 0.65;
+      opacity: 0.6;
       cursor: wait;
     }
 
+    .pro-legal-note {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 9px;
+    }
+
     .pro-restore-box {
-      margin-top: 16px;
-      padding-top: 14px;
+      margin-top: 14px;
+      padding-top: 12px;
       border-top: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ts-dl-btn,
+    .ts-dl-mp4,
+    .ts-dl-srt {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ts-pro-icon {
+      flex-shrink: 0;
+      color: #fbbf24;
     }
 
     .pro-restore-label {
@@ -1816,6 +1863,27 @@
       background: #f8fafc;
     }
 
+    [data-theme="light"] .currency-slider {
+      background: #f1f5f9;
+    }
+
+    [data-theme="light"] .currency-thumb {
+      background: #0f172a;
+    }
+
+    [data-theme="light"] .currency-opt.active {
+      color: #ffffff;
+    }
+
+    [data-theme="light"] .pro-cta-btn {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    [data-theme="light"] .ts-pro-icon {
+      color: #d97706;
+    }
+
     [data-theme="light"] .pro-restore-input {
       background: #f1f5f9;
     }
@@ -2168,12 +2236,12 @@
 
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- ─── PRO SUBSCRIPTION MODAL ($1/MONTH DODO PAYMENTS) ─── -->
+  <!-- ─── PRO SUBSCRIPTION MODAL (INR RAZORPAY / USD DODO) ─── -->
   <div class="pro-modal" id="pro-modal" role="dialog" aria-modal="true" aria-labelledby="pro-modal-title"
     onclick="if (event.target === this) closeProModal()">
     <div class="pro-dialog">
       <div class="pro-dialog-head">
-        <h2 class="pro-dialog-title" id="pro-modal-title">Offline Exports</h2>
+        <h2 class="pro-dialog-title" id="pro-modal-title">Unlock Offline Downloads</h2>
         <button type="button" class="pro-close-btn" onclick="closeProModal()" aria-label="Close Pro modal">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2183,58 +2251,39 @@
         </button>
       </div>
 
+      <p class="pro-dialog-lead">
+        Watching and scrolling tutorial shorts stays free for everyone. Subscribe to download 9:16 MP4 reels and synced
+        .SRT captions offline.
+      </p>
+
       <div class="pro-active-note" id="pro-active-note" hidden></div>
+
+      <div class="currency-slider" id="pro-currency-slider" data-currency="INR" role="group" aria-label="Select currency">
+        <div class="currency-thumb" aria-hidden="true"></div>
+        <button type="button" class="currency-opt active" data-curr="INR" onclick="setBillingCurrency('INR')">₹ INR (India)</button>
+        <button type="button" class="currency-opt" data-curr="USD" onclick="setBillingCurrency('USD')">$ USD (Global)</button>
+      </div>
 
       <div class="pro-plan-bar">
         <div>
-          <span class="pro-price-figure">$1</span>
+          <span class="pro-price-figure" id="pro-price-figure">₹85</span>
           <span class="pro-price-period">/ month</span>
         </div>
-        <span class="pro-plan-note">Cancel anytime · UPI &amp; Cards</span>
+        <span class="pro-plan-note" id="pro-plan-note">≈ $1 USD · Razorpay UPI &amp; Cards</span>
       </div>
 
-      <ul class="pro-specs">
-        <li class="pro-spec-item">
-          <svg class="pro-spec-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-          <div>
-            <div class="pro-spec-title">720×1280 MP4 reel downloads</div>
-            <div class="pro-spec-sub">Save cropped 9:16 clips locally for any YouTube or uploaded tutorial.</div>
-          </div>
-        </li>
-        <li class="pro-spec-item">
-          <svg class="pro-spec-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="M7 15h4M13 15h4M7 11h10" />
-          </svg>
-          <div>
-            <div class="pro-spec-title">Synced .SRT subtitle export</div>
-            <div class="pro-spec-sub">Download timed caption files alongside every generated part.</div>
-          </div>
-        </li>
-      </ul>
+      <input type="email" id="pro-restore-email" class="pro-restore-input" style="width:100%"
+        placeholder="Your email (for receipt &amp; device restore)" autocomplete="email" />
 
       <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
-        <span id="pro-checkout-label">Subscribe — $1/mo</span>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="5" y1="12" x2="19" y2="12" />
-          <polyline points="12 5 19 12 12 19" />
-        </svg>
+        <span id="pro-checkout-label">Unlock for ₹85/mo</span>
       </button>
 
+      <div class="pro-legal-note" id="pro-legal-note">Instant activation · Cancel anytime</div>
+
       <div class="pro-restore-box">
-        <label class="pro-restore-label" for="pro-restore-email">Already subscribed? Restore with your billing email</label>
-        <div class="pro-restore-row">
-          <input type="email" id="pro-restore-email" class="pro-restore-input" placeholder="billing@domain.com"
-            autocomplete="email" />
-          <button type="button" class="btn-sm" id="pro-restore-btn" onclick="restoreProSubscription()">Restore</button>
-        </div>
+        <span class="pro-plan-note">Already subscribed?</span>
+        <button type="button" class="btn-sm" id="pro-restore-btn" onclick="restoreProSubscription()">Restore Access</button>
       </div>
     </div>
   </div>
@@ -2292,6 +2341,12 @@
       muted: false,
       isPro: false,
       proEmail: null,
+      currency: (() => {
+        try {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          return (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') ? 'INR' : 'USD';
+        } catch { return 'USD'; }
+      })(),
       preferEmbed: window.location.protocol !== 'file:' && !['127.0.0.1', 'localhost'].includes(window.location.hostname),
     };
 
@@ -2973,6 +3028,44 @@
       });
     }
 
+    const PRO_CROWN_SVG = `<svg class="ts-pro-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2 2-9 5 4 2-6 2 6 5-4 2 9H3z"/></svg>`;
+
+    function dlBtnMarkup(label) {
+      return state.isPro ? label : `${label}${PRO_CROWN_SVG}`;
+    }
+
+    function setBillingCurrency(curr) {
+      state.currency = curr === 'INR' ? 'INR' : 'USD';
+      const slider = document.getElementById('pro-currency-slider');
+      const fig = document.getElementById('pro-price-figure');
+      const note = document.getElementById('pro-plan-note');
+      const cta = document.getElementById('pro-checkout-label');
+      if (slider) slider.dataset.currency = state.currency;
+      document.querySelectorAll('.currency-opt').forEach(b => {
+        b.classList.toggle('active', b.dataset.curr === state.currency);
+      });
+      if (state.currency === 'INR') {
+        if (fig) fig.textContent = '₹85';
+        if (note) note.textContent = '≈ $1 USD · Razorpay UPI & Cards';
+        if (cta) cta.textContent = 'Unlock for ₹85/mo';
+      } else {
+        if (fig) fig.textContent = '$1';
+        if (note) note.textContent = '≈ ₹85 INR · Dodo Cards & Apple Pay';
+        if (cta) cta.textContent = 'Unlock for $1/mo';
+      }
+    }
+
+    function loadRazorpaySdk() {
+      if (window.Razorpay) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Could not load Razorpay Checkout.'));
+        document.head.appendChild(s);
+      });
+    }
+
     function setProState(active, email) {
       state.isPro = Boolean(active);
       state.proEmail = email || null;
@@ -2988,8 +3081,8 @@
         if (state.isPro) {
           activeNote.hidden = false;
           activeNote.textContent = state.proEmail
-            ? `Active Pro subscription (${state.proEmail}). All MP4 & SRT downloads are unlocked.`
-            : 'Active Pro subscription. All MP4 & SRT downloads are unlocked.';
+            ? `Active Pro (${state.proEmail}). All MP4 & SRT downloads are unlocked.`
+            : 'Active Pro. All MP4 & SRT downloads are unlocked.';
           checkoutBtn.style.display = 'none';
         } else {
           activeNote.hidden = true;
@@ -2997,17 +3090,18 @@
         }
       }
       document.querySelectorAll('.ts-dl-btn').forEach(btn => {
-        if (!btn.disabled) btn.textContent = state.isPro ? 'Download' : 'Download Pro';
+        if (!btn.disabled) btn.innerHTML = dlBtnMarkup('Download');
       });
       document.querySelectorAll('.ts-dl-mp4').forEach(btn => {
-        if (!btn.disabled) btn.textContent = state.isPro ? 'MP4' : 'MP4 Pro';
+        if (!btn.disabled) btn.innerHTML = dlBtnMarkup('MP4');
       });
       document.querySelectorAll('.ts-dl-srt').forEach(btn => {
-        if (!btn.disabled) btn.textContent = state.isPro ? 'SRT' : 'SRT Pro';
+        if (!btn.disabled) btn.innerHTML = dlBtnMarkup('SRT');
       });
     }
 
     function openProModal() {
+      setBillingCurrency(state.currency);
       const modal = document.getElementById('pro-modal');
       if (!modal) return;
       modal.classList.add('open');
@@ -3069,15 +3163,68 @@
       const btn = document.getElementById('pro-checkout-btn');
       const label = document.getElementById('pro-checkout-label');
       const orig = label ? label.textContent : btn.textContent;
+      const email = (document.getElementById('pro-restore-email')?.value || '').trim();
       btn.disabled = true;
       if (label) label.textContent = 'Opening checkout...';
       try {
         const res = await fetch(apiUrl('/api/pro/checkout'), {
           method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
+          body: JSON.stringify({ currency: state.currency }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || 'Could not start checkout.');
+
+        if (data.provider === 'razorpay') {
+          await loadRazorpaySdk();
+          const rzpOpts = {
+            key: data.key_id,
+            name: 'Tutorial Shorts',
+            description: 'Offline MP4 & SRT Downloads (Monthly)',
+            prefill: email ? { email } : undefined,
+            theme: { color: '#0f172a' },
+            handler: async (resp) => {
+              try {
+                const vr = await fetch(apiUrl('/api/pro/razorpay/verify'), {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  credentials: 'include',
+                  body: JSON.stringify({
+                    razorpay_payment_id: resp.razorpay_payment_id,
+                    razorpay_signature: resp.razorpay_signature,
+                    razorpay_subscription_id: resp.razorpay_subscription_id || '',
+                    razorpay_order_id: resp.razorpay_order_id || '',
+                    email,
+                  }),
+                });
+                const vdata = await vr.json().catch(() => ({}));
+                if (!vr.ok) throw new Error(vdata.detail || 'Payment verification failed.');
+                setProState(true, vdata.email);
+                closeProModal();
+                showToast('Offline downloads unlocked!', 'success');
+              } catch (err) {
+                showToast(err.message || 'Verification failed.', 'error');
+              }
+            },
+            modal: {
+              ondismiss: () => {
+                btn.disabled = false;
+                if (label) label.textContent = orig;
+              },
+            },
+          };
+          if (data.subscription_id) rzpOpts.subscription_id = data.subscription_id;
+          else if (data.order_id) {
+            rzpOpts.order_id = data.order_id;
+            rzpOpts.amount = data.amount;
+            rzpOpts.currency = data.currency;
+          }
+          const rzp = new window.Razorpay(rzpOpts);
+          rzp.open();
+          return;
+        }
+
         window.location.href = data.url;
       } catch (err) {
         showToast(err.message || 'Checkout unavailable.', 'error');
@@ -3091,7 +3238,7 @@
       const btn = document.getElementById('pro-restore-btn');
       const email = (input ? input.value : '').trim();
       if (!email) {
-        showToast('Enter your Stripe billing email first.', 'error');
+        showToast('Enter your billing email first.', 'error');
         return;
       }
       btn.disabled = true;
@@ -3122,7 +3269,7 @@
         openProModal();
         return false;
       }
-      const orig = btn.textContent;
+      const origHtml = btn.innerHTML;
       btn.disabled = true;
       btn.textContent = 'Saving...';
       try {
@@ -3130,7 +3277,7 @@
         if (res.status === 402) {
           setProState(false, null);
           openProModal();
-          throw new Error('Pro subscription ($1/month) required to download.');
+          throw new Error('Subscription required to download.');
         }
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
@@ -3149,7 +3296,7 @@
         showToast(err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = orig;
+        btn.innerHTML = origHtml;
       }
       return false;
     }
@@ -3160,7 +3307,7 @@
         openProModal();
         return;
       }
-      const orig = btn.textContent;
+      const origHtml = btn.innerHTML;
       btn.disabled = true;
       btn.textContent = 'Preparing MP4...';
       try {
@@ -3190,7 +3337,7 @@
         showToast(err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = orig;
+        btn.innerHTML = origHtml;
       }
     }
 
@@ -3260,7 +3407,7 @@
                    <button type="button" class="btn-sm btn-ctrl short-play-btn">Pause</button>
                    <button type="button" class="btn-sm btn-ctrl short-mute-btn">Mute</button>
                    <button type="button" class="btn-sm btn-ctrl short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
-                   <button type="button" class="btn-sm btn-ctrl primary ts-dl-btn" onclick="downloadEmbedReel(event, '${state.activeJobId}', ${reel.index}, this)">${state.isPro ? 'Download' : 'Download Pro'}</button>
+                   <button type="button" class="btn-sm btn-ctrl primary ts-dl-btn" onclick="downloadEmbedReel(event, '${state.activeJobId}', ${reel.index}, this)">${dlBtnMarkup('Download')}</button>
                  </div>
                  <span class="short-timer">0:00 / ${fmtSec(reel.duration)}</span>
                </div>
@@ -3269,8 +3416,8 @@
         ${isEmbed ? '' : `
         <div class="feed-actions-float">
           <button type="button" class="btn-sm btn-ctrl short-speed-btn" onclick="cyclePlaybackSpeed()">${state.playbackRate}x</button>
-          <button type="button" class="btn-sm btn-ctrl primary ts-dl-mp4" onclick="handleProLinkDownload(event, '${apiUrl(reel.download_url)}', 'short_${state.activeJobId}_part_${reel.index}.mp4', this)">${state.isPro ? 'MP4' : 'MP4 Pro'}</button>
-          <button type="button" class="btn-sm btn-ctrl ts-dl-srt" onclick="handleProLinkDownload(event, '${apiUrl(reel.srt_url)}', 'short_${state.activeJobId}_part_${reel.index}.srt', this)">${state.isPro ? 'SRT' : 'SRT Pro'}</button>
+          <button type="button" class="btn-sm btn-ctrl primary ts-dl-mp4" onclick="handleProLinkDownload(event, '${apiUrl(reel.download_url)}', 'short_${state.activeJobId}_part_${reel.index}.mp4', this)">${dlBtnMarkup('MP4')}</button>
+          <button type="button" class="btn-sm btn-ctrl ts-dl-srt" onclick="handleProLinkDownload(event, '${apiUrl(reel.srt_url)}', 'short_${state.activeJobId}_part_${reel.index}.srt', this)">${dlBtnMarkup('SRT')}</button>
         </div>`}
         <div class="feed-overlay-bottom">
           <div class="feed-step-title">${escapeHtml(reel.title)}</div>

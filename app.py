@@ -15,13 +15,17 @@ from pydantic import BaseModel
 
 from backend.billing import (
     PRO_COOKIE_NAME,
+    PRO_INR_PAISE,
     create_checkout_session,
+    create_razorpay_checkout,
     dodo_configured,
     get_pro_secret,
+    razorpay_configured,
     restore_subscription_by_email,
     sign_pro_token,
     verify_checkout_result,
     verify_pro_token,
+    verify_razorpay_payment,
 )
 
 from backend.job_manager import JobManager
@@ -76,6 +80,18 @@ def _set_pro_cookie(response: JSONResponse, token: str, request: Request) -> Non
 
 class RestoreProRequest(BaseModel):
     email: str
+
+
+class CheckoutRequest(BaseModel):
+    currency: str = "USD"
+
+
+class RazorpayVerifyRequest(BaseModel):
+    razorpay_payment_id: str
+    razorpay_signature: str
+    razorpay_subscription_id: str = ""
+    razorpay_order_id: str = ""
+    email: str = ""
 
 
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
@@ -462,13 +478,29 @@ async def pro_status(request: Request):
         "pro": bool(payload),
         "email": payload.get("email") if payload else None,
         "price": "$1/month",
-        "provider": "dodopayments",
-        "billing_configured": dodo_configured(),
+        "price_inr": f"₹{PRO_INR_PAISE // 100}/month",
+        "inr_paise": PRO_INR_PAISE,
+        "provider": "dual",
+        "dodo_configured": dodo_configured(),
+        "razorpay_configured": razorpay_configured(),
+        "billing_configured": dodo_configured() or razorpay_configured(),
     }
 
 
 @app.post("/api/pro/checkout")
-async def pro_checkout(request: Request):
+async def pro_checkout(request: Request, body: Optional[CheckoutRequest] = None):
+    currency = (body.currency if body else "USD").strip().upper()
+    if currency == "INR":
+        if not razorpay_configured():
+            raise HTTPException(
+                status_code=503,
+                detail="Razorpay is not configured yet (set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET).",
+            )
+        try:
+            return create_razorpay_checkout(DATA_DIR)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+
     if not dodo_configured():
         raise HTTPException(
             status_code=503,
@@ -476,9 +508,31 @@ async def pro_checkout(request: Request):
         )
     try:
         checkout_url = create_checkout_session(_public_base_url(request))
-        return {"url": checkout_url}
+        return {"provider": "dodo", "url": checkout_url}
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/pro/razorpay/verify")
+async def pro_razorpay_verify(body: RazorpayVerifyRequest, request: Request):
+    if not razorpay_configured():
+        raise HTTPException(status_code=503, detail="Razorpay is not configured.")
+    try:
+        email, sub_id = verify_razorpay_payment(
+            payment_id=body.razorpay_payment_id,
+            signature=body.razorpay_signature,
+            subscription_id=body.razorpay_subscription_id,
+            order_id=body.razorpay_order_id,
+            email=body.email,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=402, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    token = sign_pro_token(email=email, sub_id=sub_id, secret=PRO_SECRET)
+    response = JSONResponse({"pro": True, "email": email})
+    _set_pro_cookie(response, token, request)
+    return response
 
 
 @app.get("/api/pro/verify")
@@ -499,8 +553,8 @@ async def pro_verify(request: Request, subscription_id: str = "", payment_id: st
 
 @app.post("/api/pro/restore")
 async def pro_restore(body: RestoreProRequest, request: Request):
-    if not dodo_configured():
-        raise HTTPException(status_code=503, detail="Dodo Payments is not configured.")
+    if not (dodo_configured() or razorpay_configured()):
+        raise HTTPException(status_code=503, detail="Billing is not configured yet.")
     try:
         email, sub_id = restore_subscription_by_email(body.email)
     except ValueError as exc:
