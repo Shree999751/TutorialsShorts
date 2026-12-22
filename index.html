@@ -267,25 +267,40 @@
       color: var(--text-primary);
     }
 
-    /* ─── CURRENCY SLIDER (INR <-> USD) ─── */
+    /* ─── UNIFIED PLAN CARD & CURRENCY SLIDER ─── */
+    .pro-summary-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .pro-summary-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .currency-slider {
       position: relative;
-      display: grid;
+      display: inline-grid;
       grid-template-columns: 1fr 1fr;
-      padding: 3px;
-      background: rgba(255, 255, 255, 0.05);
+      padding: 2px;
+      background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border-default);
-      border-radius: 10px;
-      margin-bottom: 12px;
+      border-radius: 8px;
     }
 
     .currency-thumb {
       position: absolute;
-      top: 3px;
-      left: 3px;
-      width: calc(50% - 3px);
-      height: calc(100% - 6px);
-      border-radius: 7px;
+      top: 2px;
+      left: 2px;
+      width: calc(50% - 2px);
+      height: calc(100% - 4px);
+      border-radius: 6px;
       background: #f8fafc;
       transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
       pointer-events: none;
@@ -300,8 +315,8 @@
       z-index: 1;
       border: none;
       background: transparent;
-      padding: 8px 8px;
-      font-size: 13px;
+      padding: 5px 10px;
+      font-size: 12px;
       font-weight: 600;
       font-family: inherit;
       color: var(--text-muted);
@@ -311,27 +326,25 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       white-space: nowrap;
     }
 
     .currency-opt.active {
       background: #f8fafc;
-      border-radius: 7px;
+      border-radius: 6px;
       color: #0f172a;
     }
 
-    .pro-plan-bar {
+    .pro-summary-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
-      padding: 11px 13px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border-default);
-      border-radius: 10px;
-      margin-bottom: 12px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-default);
     }
 
     .pro-price-wrap {
@@ -343,7 +356,7 @@
     }
 
     .pro-price-figure {
-      font-size: 24px;
+      font-size: 26px;
       font-weight: 700;
       letter-spacing: -0.03em;
       font-variant-numeric: tabular-nums;
@@ -351,7 +364,7 @@
     }
 
     .pro-price-period {
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 500;
       color: var(--text-muted);
     }
@@ -361,8 +374,21 @@
       align-items: center;
       gap: 6px;
       font-size: 12px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       white-space: nowrap;
+    }
+
+    .pro-plan-cancel {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .pro-field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
     }
 
     .gw-icon {
@@ -378,16 +404,16 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 11px 16px;
+      padding: 12px 16px;
       border: none;
-      border-radius: 9px;
+      border-radius: 10px;
       background: #f8fafc;
       color: #0f172a;
       font-size: 13.5px;
       font-weight: 700;
       font-family: inherit;
       cursor: pointer;
-      margin-top: 10px;
+      margin-top: 12px;
       transition: opacity 0.15s ease, transform 0.1s ease;
     }
 
@@ -400,21 +426,28 @@
       cursor: wait;
     }
 
-    .pro-legal-note {
+    .pro-restore-row-quiet {
+      margin-top: 14px;
       text-align: center;
-      font-size: 11.5px;
+      font-size: 12px;
       color: var(--text-muted);
-      margin-top: 9px;
     }
 
-    .pro-restore-box {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border-default);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+    .pro-restore-link {
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .pro-restore-link:hover {
+      opacity: 0.85;
     }
 
     .ts-dl-btn,
@@ -1924,7 +1957,7 @@
       box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
     }
 
-    [data-theme="light"] .pro-plan-bar {
+    [data-theme="light"] .pro-summary-card {
       background: #f8fafc;
     }
 
@@ -2318,53 +2351,55 @@
       </div>
 
       <p class="pro-dialog-lead">
-        Watching and scrolling tutorial shorts stays free for everyone. Subscribe to download 9:16 MP4 reels and synced
-        .SRT captions offline.
+        Keep watching free. Subscribe to save 9:16 MP4 clips and synced .SRT captions offline.
       </p>
 
       <div class="pro-active-note" id="pro-active-note" hidden></div>
 
-      <div class="currency-slider" id="pro-currency-slider" data-currency="INR" role="group" aria-label="Select currency">
-        <div class="currency-thumb" aria-hidden="true"></div>
-        <button type="button" class="currency-opt active" data-curr="INR" onclick="setBillingCurrency('INR')">
-          <svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect width="24" height="24" rx="5" fill="#ffffff" />
-            <path fill="#072654" d="M4.5 20L6.8 12.6L13.4 8.3L10 20H4.5Z" />
-            <path fill="#3395FF" d="M18.5 3.5L9.8 9.2L8.7 12.6L14 9.1L10.9 20H14.6L18.5 3.5Z" />
-          </svg>
-          ₹ INR (India)
-        </button>
-        <button type="button" class="currency-opt" data-curr="USD" onclick="setBillingCurrency('USD')">
-          <svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="11" fill="#B8FF00" />
-            <path fill="#111111" d="M8.4 20.5c-.9-2-3.4-5.4-3.7-8.4-.2-1.6.3-3 .9-3.9l-1.5-.3 1.4-1-.9-.7 1.6-.4C7.4 4.8 9 4.5 10.6 4.9c2.1.5 3.3 1.7 3.9 3.1 2.2.1 4.6.7 5.7 2.5 1.1 1.7.7 4.4-.5 5.9-.5.6-1 .8-1.4.4-.4-.5-.6-1.3-1.3-1.8-.9-.6-2.4-.5-3.4-.2-.9.3-1.4 1.3-1.1 2.6.3 1.2.9 2.3 1.4 3.1H8.4z" />
-            <path fill="#B8FF00" d="M11.6 7.2c-1.8-.1-3.3 1.2-3.4 3.2-.1 2.1 1.4 3.5 3.4 3.5h2c.4 0 .7-.4.8-.9.2-1 .6-2 .9-2.8.1-.4-.1-.8-.5-1.1-.9-.8-1.9-1.8-3.2-1.9z" />
-            <circle cx="10.4" cy="9.9" r="1.2" fill="#111111" />
-          </svg>
-          $ USD (Global)
-        </button>
-      </div>
-
-      <div class="pro-plan-bar" id="pro-plan-bar">
-        <div class="pro-price-wrap">
-          <span class="pro-price-figure" id="pro-price-figure">₹85</span>
-          <span class="pro-price-period">/ month</span>
+      <div class="pro-summary-card" id="pro-plan-bar">
+        <div class="pro-summary-top">
+          <div class="pro-price-wrap">
+            <span class="pro-price-figure" id="pro-price-figure">₹85</span>
+            <span class="pro-price-period">/ month</span>
+          </div>
+          <div class="currency-slider" id="pro-currency-slider" data-currency="INR" role="group" aria-label="Select currency">
+            <div class="currency-thumb" aria-hidden="true"></div>
+            <button type="button" class="currency-opt active" data-curr="INR" onclick="setBillingCurrency('INR')">
+              <svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="24" height="24" rx="5" fill="#ffffff" />
+                <path fill="#072654" d="M4.5 20L6.8 12.6L13.4 8.3L10 20H4.5Z" />
+                <path fill="#3395FF" d="M18.5 3.5L9.8 9.2L8.7 12.6L14 9.1L10.9 20H14.6L18.5 3.5Z" />
+              </svg>
+              INR
+            </button>
+            <button type="button" class="currency-opt" data-curr="USD" onclick="setBillingCurrency('USD')">
+              <svg class="gw-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" fill="#B8FF00" />
+                <path fill="#111111" d="M8.4 20.5c-.9-2-3.4-5.4-3.7-8.4-.2-1.6.3-3 .9-3.9l-1.5-.3 1.4-1-.9-.7 1.6-.4C7.4 4.8 9 4.5 10.6 4.9c2.1.5 3.3 1.7 3.9 3.1 2.2.1 4.6.7 5.7 2.5 1.1 1.7.7 4.4-.5 5.9-.5.6-1 .8-1.4.4-.4-.5-.6-1.3-1.3-1.8-.9-.6-2.4-.5-3.4-.2-.9.3-1.4 1.3-1.1 2.6.3 1.2.9 2.3 1.4 3.1H8.4z" />
+                <path fill="#B8FF00" d="M11.6 7.2c-1.8-.1-3.3 1.2-3.4 3.2-.1 2.1 1.4 3.5 3.4 3.5h2c.4 0 .7-.4.8-.9.2-1 .6-2 .9-2.8.1-.4-.1-.8-.5-1.1-.9-.8-1.9-1.8-3.2-1.9z" />
+                <circle cx="10.4" cy="9.9" r="1.2" fill="#111111" />
+              </svg>
+              USD
+            </button>
+          </div>
         </div>
-        <span class="pro-plan-gateway" id="pro-plan-note"></span>
+        <div class="pro-summary-meta">
+          <span class="pro-plan-gateway" id="pro-plan-note"></span>
+          <span class="pro-plan-cancel">Cancel anytime</span>
+        </div>
       </div>
 
+      <label class="pro-field-label" for="pro-restore-email">Email for receipt &amp; device restore</label>
       <input type="email" id="pro-restore-email" class="pro-restore-input" style="width:100%"
-        placeholder="Your email (for receipt &amp; device restore)" autocomplete="email" />
+        placeholder="you@example.com" autocomplete="email" />
 
       <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
-        <span id="pro-checkout-label">Unlock for ₹85/mo</span>
+        <span id="pro-checkout-label">Unlock Downloads — ₹85/mo</span>
       </button>
 
-      <div class="pro-legal-note" id="pro-legal-note">Instant activation · Cancel anytime</div>
-
-      <div class="pro-restore-box">
-        <span class="pro-plan-note">Already subscribed?</span>
-        <button type="button" class="btn-sm" id="pro-restore-btn" onclick="restoreProSubscription()">Restore Access</button>
+      <div class="pro-restore-row-quiet">
+        Already subscribed?
+        <button type="button" class="pro-restore-link" id="pro-restore-btn" onclick="restoreProSubscription()">Restore access</button>
       </div>
     </div>
   </div>
@@ -3131,11 +3166,11 @@
       if (state.currency === 'INR') {
         if (fig) fig.textContent = '₹85';
         if (note) note.innerHTML = `${RAZORPAY_LOGO_SVG}<span>Razorpay · UPI &amp; Cards</span>`;
-        if (cta) cta.textContent = 'Unlock for ₹85/mo';
+        if (cta) cta.textContent = 'Unlock Downloads — ₹85/mo';
       } else {
         if (fig) fig.textContent = '$1';
         if (note) note.innerHTML = `${DODO_LOGO_SVG}<span>Dodo · Cards &amp; Apple Pay</span>`;
-        if (cta) cta.textContent = 'Unlock for $1/mo';
+        if (cta) cta.textContent = 'Unlock Downloads — $1/mo';
       }
     }
 
@@ -3352,7 +3387,7 @@
         showToast(err.message || 'Restore failed.', 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Restore';
+        btn.textContent = 'Restore access';
       }
     }
 
