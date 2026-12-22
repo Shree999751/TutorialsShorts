@@ -387,7 +387,11 @@ async def stream_clip_reel(job_id: str, index: int):
         except Exception as exc:
             raise HTTPException(status_code=422, detail=str(exc))
 
-    return FileResponse(path=clip_path, media_type="video/mp4")
+    return FileResponse(
+        path=clip_path,
+        media_type="video/mp4",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/api/jobs/{job_id}/reels/{index}/render-download")
@@ -453,7 +457,11 @@ async def serve_reel(job_id: str, filename: str):
     file_path = JOBS_DIR / _safe_job_id(job_id) / safe_name
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Reel not found")
-    return FileResponse(path=file_path, media_type="video/mp4")
+    return FileResponse(
+        path=file_path,
+        media_type="video/mp4",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/api/reels/{job_id}/{filename}/download")
