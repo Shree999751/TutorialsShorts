@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tutorial Shorts | Turn Tutorials into 9:16 Reels</title>
-  <meta name="theme-color" content="#020617" />
+  <meta name="theme-color" content="#fafafa" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="alternate icon" href="/favicon.ico" />
   <meta name="description"
@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube.com" />
   <link rel="preconnect" href="https://i.ytimg.com" />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&display=swap"
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&display=swap"
     rel="stylesheet" />
   <style>
     *,
@@ -26,22 +26,22 @@
     }
 
     :root {
-      --bg-primary: #020617;
-      --bg-card: rgba(15, 18, 32, 0.78);
-      --bg-card-inner: rgba(0, 0, 0, 0.32);
-      --text-primary: #ffffff;
-      --text-secondary: #d4d4d8;
-      --text-muted: #94a3b8;
-      --border-default: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(255, 255, 255, 0.16);
-      --blue-active-bg: rgba(37, 99, 235, 0.14);
-      --blue-active-border: rgba(59, 130, 246, 0.75);
-      --purple-active-bg: rgba(124, 58, 237, 0.14);
-      --purple-active-border: rgba(139, 92, 246, 0.75);
-      --accent-blue: #3b82f6;
-      --accent-purple: #8b5cf6;
-      --accent-green: #22c55e;
-      --accent-red: #ef4444;
+      --bg-primary: #0a0a0a;
+      --bg-card: #111111;
+      --bg-card-inner: #171717;
+      --text-primary: #ededed;
+      --text-secondary: #a1a1a1;
+      --text-muted: #737373;
+      --border-default: #262626;
+      --border-hover: #404040;
+      --blue-active-bg: rgba(0, 112, 243, 0.14);
+      --blue-active-border: #0070f3;
+      --purple-active-bg: rgba(121, 40, 202, 0.14);
+      --purple-active-border: #7928ca;
+      --accent-blue: #0070f3;
+      --accent-purple: #7928ca;
+      --accent-green: #0070f3;
+      --accent-red: #ee0000;
     }
 
     ::selection {
@@ -87,7 +87,7 @@
     }
 
     body {
-      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
       background-color: var(--bg-primary);
       color: var(--text-primary);
       min-height: 100vh;
@@ -99,12 +99,17 @@
     body::before {
       content: '';
       position: fixed;
-      top: -220px;
+      top: -180px;
       left: 50%;
       transform: translateX(-50%);
-      width: min(1100px, 120vw);
-      height: 620px;
-      background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.14) 0%, rgba(139, 92, 246, 0.07) 42%, transparent 72%);
+      width: min(1050px, 120vw);
+      height: 460px;
+      background:
+        radial-gradient(circle at 22% 45%, rgba(80, 227, 194, 0.22), transparent 45%),
+        radial-gradient(circle at 46% 35%, rgba(0, 112, 243, 0.2), transparent 48%),
+        radial-gradient(circle at 68% 45%, rgba(121, 40, 202, 0.18), transparent 46%),
+        radial-gradient(circle at 82% 55%, rgba(255, 0, 128, 0.14), transparent 42%);
+      filter: blur(48px);
       pointer-events: none;
       z-index: 0;
     }
@@ -133,11 +138,11 @@
       gap: 6px;
       background: var(--bg-card);
       border: 1px solid var(--border-default);
-      border-radius: 999px;
+      border-radius: 6px;
       padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
       cursor: pointer;
       font-family: inherit;
       transition: border-color 0.2s ease, background 0.2s ease;
@@ -162,10 +167,10 @@
       gap: 7px;
       background: var(--bg-card);
       border: 1px solid var(--border-default);
-      border-radius: 999px;
+      border-radius: 6px;
       padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
       color: var(--text-primary);
       cursor: pointer;
@@ -570,10 +575,10 @@
     }
 
     .hero-title {
-      font-size: clamp(26px, 4.6vw, 56px);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.08;
+      font-size: clamp(28px, 4.4vw, 48px);
+      font-weight: 600;
+      letter-spacing: -0.05em;
+      line-height: 1.04;
       margin-bottom: 14px;
     }
 
@@ -611,10 +616,11 @@
     }
 
     .card {
-      background: rgba(15, 18, 32, 0.92);
+      background: var(--bg-card);
       border: 1px solid var(--border-default);
-      border-radius: 20px;
+      border-radius: 12px;
       padding: 24px;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
     }
 
     .card-header {
@@ -627,8 +633,8 @@
 
     .card-title {
       font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.015em;
+      font-weight: 600;
+      letter-spacing: -0.02em;
     }
 
     /* ─── SOURCE TABS ─── */
@@ -704,6 +710,7 @@
     .short-timer,
     .progress-pct,
     .output-count {
+      font-family: 'Geist Mono', ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
       font-size: 12px;
       color: var(--text-muted);
@@ -1065,24 +1072,24 @@
     /* ─── GENERATE BUTTON ─── */
     .generate-btn {
       width: 100%;
-      background: #2563eb;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      padding: 14px 20px;
+      background: #ededed;
+      border: 1px solid transparent;
+      border-radius: 100px;
+      padding: 13px 20px;
       font-size: 15px;
-      font-weight: 700;
-      color: #fff;
+      font-weight: 500;
+      color: #171717;
       cursor: pointer;
       font-family: inherit;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 10px;
-      transition: background-color 0.2s ease, transform 0.15s ease;
+      transition: opacity 0.15s ease, transform 0.1s ease;
     }
 
     .generate-btn:hover:not(:disabled) {
-      background: #1d4ed8;
+      opacity: 0.9;
     }
 
     .generate-btn:disabled {
@@ -1937,24 +1944,28 @@
       }
     }
 
-    /* ─── LIGHT MODE ─── */
+    /* ─── LIGHT MODE (VERCEL GEIST CANVAS) ─── */
     [data-theme="light"] {
-      --bg-primary: #f8fafc;
+      --bg-primary: #fafafa;
       --bg-card: #ffffff;
-      --bg-card-inner: #f1f5f9;
-      --text-primary: #0f172a;
-      --text-secondary: #334155;
-      --text-muted: #475569;
-      --border-default: rgba(15, 23, 42, 0.12);
-      --border-hover: rgba(15, 23, 42, 0.24);
-      --blue-active-bg: rgba(37, 99, 235, 0.1);
-      --blue-active-border: #2563eb;
-      --purple-active-bg: rgba(124, 58, 237, 0.1);
-      --purple-active-border: #7c3aed;
+      --bg-card-inner: #f2f2f2;
+      --text-primary: #171717;
+      --text-secondary: #4d4d4d;
+      --text-muted: #737373;
+      --border-default: #ebebeb;
+      --border-hover: #d4d4d4;
+      --blue-active-bg: #eef5ff;
+      --blue-active-border: #0070f3;
+      --purple-active-bg: #f5f3ff;
+      --purple-active-border: #7928ca;
     }
 
     [data-theme="light"] body::before {
-      background: radial-gradient(ellipse at center, rgba(37, 99, 235, 0.08) 0%, rgba(124, 58, 237, 0.04) 45%, transparent 72%);
+      background:
+        radial-gradient(circle at 22% 45%, rgba(80, 227, 194, 0.25), transparent 45%),
+        radial-gradient(circle at 46% 35%, rgba(0, 112, 243, 0.18), transparent 48%),
+        radial-gradient(circle at 68% 45%, rgba(121, 40, 202, 0.15), transparent 46%),
+        radial-gradient(circle at 82% 55%, rgba(255, 0, 128, 0.13), transparent 42%);
     }
 
     [data-theme="light"] .badge {
@@ -1963,12 +1974,12 @@
     }
 
     [data-theme="light"] .hero-title span {
-      color: #475569;
+      color: #4d4d4d;
     }
 
     [data-theme="light"] .card {
       background: #ffffff;
-      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
     }
 
     [data-theme="light"] .source-tabs,
@@ -1979,35 +1990,41 @@
     [data-theme="light"] .active-summary,
     [data-theme="light"] .history-item,
     [data-theme="light"] .health-pill {
-      background: #f1f5f9;
+      background: #ffffff;
     }
 
     [data-theme="light"] .tab-btn.active {
-      background: #ffffff;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+      background: #f2f2f2;
+      box-shadow: none;
     }
 
     [data-theme="light"] .paste-btn,
     [data-theme="light"] .btn-sm {
-      background: #e2e8f0;
-      color: #0f172a;
+      background: #ffffff;
+      border: 1px solid #ebebeb;
+      color: #171717;
     }
 
     [data-theme="light"] .paste-btn:hover,
     [data-theme="light"] .btn-sm:hover {
-      background: #cbd5e1;
+      background: #f2f2f2;
     }
 
-    [data-theme="light"] .btn-sm.primary,
+    [data-theme="light"] .btn-sm.primary {
+      background: #171717;
+      border-color: #171717;
+      color: #ffffff;
+    }
+
     [data-theme="light"] .generate-btn {
-      background: #2563eb;
-      border-color: #1d4ed8;
+      background: #171717;
+      border-color: #171717;
       color: #ffffff;
     }
 
     [data-theme="light"] .generate-btn:hover:not(:disabled) {
-      background: #1d4ed8;
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      background: #2b2b2b;
+      box-shadow: none;
     }
 
     [data-theme="light"] .pro-pill {
@@ -3860,6 +3877,8 @@
       document.documentElement.dataset.theme = theme;
       const lbl = document.getElementById('theme-label');
       if (lbl) lbl.textContent = theme === 'light' ? 'Dark Mode' : 'Light Mode';
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'light' ? '#fafafa' : '#0a0a0a');
     }
 
     function toggleTheme() {
@@ -3868,7 +3887,7 @@
       applyTheme(next);
     }
 
-    applyTheme(localStorage.getItem('ts_theme') || 'dark');
+    applyTheme(localStorage.getItem('ts_theme') || 'light');
 
     document.addEventListener('DOMContentLoaded', () => {
       checkHealth();
