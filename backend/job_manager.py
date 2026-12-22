@@ -128,8 +128,52 @@ class JobManager:
             "created_at": time.time(),
         }
         self.jobs[job_id] = job
-        self._save_index()
 
+        if source_type == "youtube" and url:
+            meta = await fetch_youtube_oembed(url)
+            segments = plan_segments(meta["duration"], target_duration, meta.get("chapters"))
+            embed_reels = [
+                {
+                    "mode": "embed",
+                    "video_id": meta["id"],
+                    "index": seg.index,
+                    "total": seg.total,
+                    "title": seg.title,
+                    "start": int(seg.start),
+                    "end": int(seg.start + seg.duration),
+                    "duration": round(seg.duration, 1),
+                    "cues": seg.cues,
+                }
+                for seg in segments
+            ]
+            self._update_job(
+                job_id,
+                url=meta["url"],
+                title=meta["title"],
+                uploader=meta["uploader"],
+                thumbnail=meta["thumbnail"],
+                duration=meta["duration"],
+                reels=embed_reels,
+                status="completed",
+                progress=100,
+                message=f"Ready! {len(embed_reels)} scrollable shorts generated.",
+            )
+            if not os.environ.get("RENDER") or (self.jobs_root.parent / "cookies.txt").exists():
+                async def _prewarm() -> None:
+                    sem = asyncio.Semaphore(2)
+                    async def _grab(r: dict[str, Any]) -> None:
+                        async with sem:
+                            try:
+                                await download_youtube_section(
+                                    meta["url"], float(r["start"]), float(r["end"]), job_dir / f"clip_{r['index']:02d}.mp4"
+                                )
+                            except Exception:
+                                pass
+                    await asyncio.gather(*(_grab(r) for r in embed_reels[:2]))
+                asyncio.create_task(_prewarm())
+            return job
+
+        self._save_index()
         asyncio.create_task(
             self._run_job(job_id, job_dir, source_type, url, upload_path, upload_name)
         )

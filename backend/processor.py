@@ -103,21 +103,31 @@ async def run_subprocess(cmd: list[str], cwd: Optional[str] = None) -> tuple[int
     )
 
 
+_OEMBED_CACHE: dict[str, tuple[float, dict]] = {}
+
+
 async def fetch_youtube_oembed(url: str) -> dict:
-    """Fast metadata + duration + chapters via YouTube oEmbed & watch page (<1s)."""
+    """Fast metadata + duration + chapters via parallel YouTube oEmbed & watch page (<1s, cached 15m)."""
+    import concurrent.futures
     import urllib.request
     import urllib.parse
 
     vid = extract_youtube_id(url)
     if not vid:
         raise ValueError("Invalid YouTube URL.")
+    now = time.time()
+    cached = _OEMBED_CACHE.get(vid)
+    if cached and cached[0] > now:
+        return dict(cached[1])
     canonical = f"https://www.youtube.com/watch?v={vid}"
 
-    def _fetch() -> dict:
+    def _get_oembed() -> dict:
         oembed_url = f"https://www.youtube.com/oembed?url={urllib.parse.quote(canonical)}&format=json"
         with urllib.request.urlopen(oembed_url, timeout=4) as resp:
-            oe = json.loads(resp.read().decode("utf-8", errors="replace"))
-        duration = 1800.0  # shortcut: default 30m if watch page omits lengthSeconds
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+    def _get_watch_meta() -> tuple[float, list[dict]]:
+        duration = 1800.0
         chapters: list[dict] = []
         try:
             req = urllib.request.Request(canonical, headers={"User-Agent": "Mozilla/5.0", "Range": "bytes=0-650000"})
@@ -135,7 +145,15 @@ async def fetch_youtube_oembed(url: str) -> dict:
                 chapters.append({"title": ch_title, "start_time": start_s, "end_time": end_s})
         except Exception:
             pass
-        return {
+        return duration, chapters
+
+    def _fetch() -> dict:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            f_oe = pool.submit(_get_oembed)
+            f_wm = pool.submit(_get_watch_meta)
+            oe = f_oe.result()
+            duration, chapters = f_wm.result()
+        result = {
             "source": "youtube",
             "url": canonical,
             "id": vid,
@@ -146,6 +164,8 @@ async def fetch_youtube_oembed(url: str) -> dict:
             "chapters": chapters,
             "has_captions": False,
         }
+        _OEMBED_CACHE[vid] = (time.time() + 900, result)
+        return dict(result)
 
     return await asyncio.to_thread(_fetch)
 

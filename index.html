@@ -2735,8 +2735,15 @@
 
         state.activeJobId = data.id;
         openFeedView(data.title || 'Tutorial Reels');
-        subscribeToJob(data.id);
-        loadJobs();
+        if (data.status === 'completed' && data.reels && data.reels.length) {
+          setProgress(100, data.message || 'Ready!');
+          renderReels(data.reels);
+          resetButton();
+          loadJobs();
+        } else {
+          subscribeToJob(data.id);
+          loadJobs();
+        }
       } catch (err) {
         closeFeedView();
         const msg = err.message === 'Failed to fetch'
@@ -2854,18 +2861,27 @@
       const mountId = `yt_pre_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       slot.innerHTML = `<iframe id="${mountId}" src="https://www.youtube.com/embed/${vid}?${buildYtParams(start, end, false)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
       const createPre = () => {
-        const entry = { player: null, ready: false, active: false };
+        const entry = { player: null, ready: false, active: false, buffered: false };
         ytCache.set(nextSlide, entry);
         entry.player = new YT.Player(mountId, {
           events: {
             onReady: (ev) => {
               entry.ready = true;
               if (!entry.active) {
-                ev.target.cueVideoById({ videoId: vid, startSeconds: start, endSeconds: end });
+                ev.target.mute();
+                ev.target.seekTo(start, true);
+                ev.target.playVideo();
               }
             },
             onStateChange: (ev) => {
-              if (!entry.active) return;
+              if (!entry.active) {
+                if (ev.data === YT.PlayerState.PLAYING && !entry.buffered) {
+                  entry.buffered = true;
+                  ev.target.pauseVideo();
+                  ev.target.seekTo(start, true);
+                }
+                return;
+              }
               const pBtn = nextSlide.querySelector('.short-play-btn');
               const mBtn = nextSlide.querySelector('.short-mute-btn');
               const eb = nextSlide.querySelector('.yt-end-banner');
