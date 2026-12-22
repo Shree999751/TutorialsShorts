@@ -42,7 +42,27 @@ def check_dependencies() -> dict:
     }
 
 
-def _get_ytdlp_cmd() -> list[str]:
+def _ensure_cookies_file() -> Optional[Path]:
+    """Load YouTube cookies.txt from disk or YOUTUBE_COOKIES_B64 / YOUTUBE_COOKIES env vars."""
+    cookies_file = Path(__file__).resolve().parent.parent / "cookies.txt"
+    if cookies_file.exists() and cookies_file.stat().st_size > 20:
+        return cookies_file
+    b64 = os.environ.get("YOUTUBE_COOKIES_B64", "").strip()
+    raw = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if b64:
+        try:
+            import base64
+            cookies_file.write_bytes(base64.b64decode(b64))
+            return cookies_file
+        except Exception:
+            pass
+    if raw:
+        cookies_file.write_text(raw, encoding="utf-8")
+        return cookies_file
+    return None
+
+
+def _get_ytdlp_cmd(player_clients: Optional[str] = None) -> list[str]:
     import sys
     venv_ytdlp = Path(sys.executable).parent / "yt-dlp.exe"
     if venv_ytdlp.exists():
@@ -55,9 +75,12 @@ def _get_ytdlp_cmd() -> list[str]:
     if shutil.which("node"):
         base.extend(["--js-runtimes", "node", "--remote-components", "ejs:github"])
 
-    cookies_file = Path(__file__).resolve().parent.parent / "cookies.txt"
-    if cookies_file.exists():
+    cookies_file = _ensure_cookies_file()
+    if cookies_file:
         base.extend(["--cookies", str(cookies_file)])
+    else:
+        clients = player_clients or "tv_simply,ios,android_vr,mweb,web"
+        base.extend(["--extractor-args", f"youtube:player_client={clients}"])
     return base
 
 
@@ -465,19 +488,23 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
         cached = _STREAM_URL_CACHE.get(url)
         if cached and cached[0] > now:
             return cached[1]
-        g_cmd = _get_ytdlp_cmd() + [
-            "--no-playlist",
-            "--no-warnings",
-            "-f", "18/best[ext=mp4][height<=480]/best[height<=480]",
-            "-g",
-            url,
-        ]
-        code, out, err = await asyncio.wait_for(run_subprocess(g_cmd), timeout=15)
-        direct_urls = [u.strip() for u in out.splitlines() if u.strip()]
-        if code == 0 and len(direct_urls) == 1:
-            _STREAM_URL_CACHE[url] = (now + 1200, direct_urls[0])
-            return direct_urls[0]
-        if "not a bot" in err.lower() or "sign in" in err.lower():
+        attempts = [None] if _ensure_cookies_file() else [None, "tv,android"]
+        last_err = ""
+        for clients in attempts:
+            g_cmd = _get_ytdlp_cmd(clients) + [
+                "--no-playlist",
+                "--no-warnings",
+                "-f", "18/best[ext=mp4][height<=480]/best[height<=480]",
+                "-g",
+                url,
+            ]
+            code, out, err = await asyncio.wait_for(run_subprocess(g_cmd), timeout=15)
+            last_err = err
+            direct_urls = [u.strip() for u in out.splitlines() if u.strip()]
+            if code == 0 and len(direct_urls) == 1:
+                _STREAM_URL_CACHE[url] = (now + 1200, direct_urls[0])
+                return direct_urls[0]
+        if "not a bot" in last_err.lower() or "sign in" in last_err.lower():
             raise RuntimeError("YouTube requires cookies.txt on this network.")
     return None
 
