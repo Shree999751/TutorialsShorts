@@ -2776,8 +2776,11 @@
       const nextKeep = keepSlide ? keepSlide.nextElementSibling : null;
       for (const [s, entry] of ytCache.entries()) {
         if (s === keepSlide || s === nextKeep) {
-          if (s !== keepSlide && entry.player && typeof entry.player.pauseVideo === 'function') {
-            try { entry.player.pauseVideo(); } catch { }
+          if (s !== keepSlide) {
+            entry.active = false;
+            if (entry.player && typeof entry.player.pauseVideo === 'function') {
+              try { entry.player.pauseVideo(); } catch { }
+            }
           }
           continue;
         }
@@ -2833,7 +2836,29 @@
           events: {
             onReady: (ev) => {
               entry.ready = true;
-              ev.target.cueVideoById({ videoId: vid, startSeconds: start, endSeconds: end });
+              if (!entry.active) {
+                ev.target.cueVideoById({ videoId: vid, startSeconds: start, endSeconds: end });
+              }
+            },
+            onStateChange: (ev) => {
+              if (!entry.active) return;
+              const pBtn = nextSlide.querySelector('.short-play-btn');
+              const mBtn = nextSlide.querySelector('.short-mute-btn');
+              const eb = nextSlide.querySelector('.yt-end-banner');
+              if (ev.data === YT.PlayerState.PLAYING) {
+                if (pBtn) pBtn.textContent = 'Pause';
+                if (!state.muted && typeof ev.target.unMute === 'function') {
+                  ev.target.unMute();
+                  if (mBtn) mBtn.textContent = 'Mute';
+                }
+              } else if (ev.data === YT.PlayerState.PAUSED) {
+                if (pBtn) pBtn.textContent = 'Play';
+              } else if (ev.data === YT.PlayerState.ENDED) {
+                ev.target.pauseVideo();
+                ev.target.seekTo(start, true);
+                if (pBtn) pBtn.textContent = 'Replay';
+                if (eb) eb.classList.add('visible');
+              }
             }
           }
         });
@@ -2888,6 +2913,8 @@
       };
 
       const activatePlayer = (p) => {
+        const e = ytCache.get(slide);
+        if (e) e.active = true;
         activeYtPlayer = p;
         p.seekTo(start, true);
         p.setPlaybackRate(state.playbackRate);
