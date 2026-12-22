@@ -75,6 +75,10 @@ def _get_ytdlp_cmd(player_clients: Optional[str] = None) -> list[str]:
     if shutil.which("node"):
         base.extend(["--js-runtimes", "node", "--remote-components", "ejs:github"])
 
+    proxy_url = os.environ.get("YTDLP_PROXY", "").strip()
+    if proxy_url:
+        base.extend(["--proxy", proxy_url])
+
     cookies_file = _ensure_cookies_file()
     if cookies_file:
         base.extend(["--cookies", str(cookies_file)])
@@ -542,24 +546,20 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
         cached = _STREAM_URL_CACHE.get(url)
         if cached and cached[0] > now:
             return cached[1]
-        attempts = [None] if _ensure_cookies_file() else [None, "tv,android"]
-        last_err = ""
+        attempts = [None] if _ensure_cookies_file() else [None, "tv,android", "mweb,ios"]
         for clients in attempts:
             g_cmd = _get_ytdlp_cmd(clients) + [
                 "--no-playlist",
                 "--no-warnings",
-                "-f", "18/best[ext=mp4][height<=480]/best[height<=480]",
+                "-f", "18/best[ext=mp4][height<=720]/best[height<=720]/best",
                 "-g",
                 url,
             ]
-            code, out, err = await asyncio.wait_for(run_subprocess(g_cmd), timeout=15)
-            last_err = err
+            code, out, _ = await asyncio.wait_for(run_subprocess(g_cmd), timeout=15)
             direct_urls = [u.strip() for u in out.splitlines() if u.strip()]
             if code == 0 and len(direct_urls) == 1:
                 _STREAM_URL_CACHE[url] = (now + 1200, direct_urls[0])
                 return direct_urls[0]
-        if "not a bot" in last_err.lower() or "sign in" in last_err.lower():
-            raise RuntimeError("YouTube requires cookies.txt on this network.")
     return None
 
 
@@ -614,6 +614,8 @@ async def download_youtube_section(
         candidates = [p for p in dest_path.parent.glob(f"{dest_path.stem}.*") if p.suffix in {".mp4", ".mkv", ".webm"}]
         if candidates:
             return candidates[0]
+        if "not a bot" in err.lower() or "sign in" in err.lower():
+            raise RuntimeError("YouTube requires cookies.txt on this network.")
         raise RuntimeError(f"Section download failed: {err[-300:] or 'Timed out'}")
 
 
