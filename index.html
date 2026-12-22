@@ -228,27 +228,35 @@
     }
 
     .pro-dialog-head {
+      position: relative;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
+      justify-content: center;
+      min-height: 32px;
+      padding: 0 36px;
+      margin-bottom: 8px;
     }
 
     .pro-dialog-title {
       font-size: 17px;
       font-weight: 700;
       letter-spacing: -0.02em;
+      text-align: center;
     }
 
     .pro-dialog-lead {
       font-size: 13px;
       line-height: 1.5;
       color: var(--text-muted);
+      text-align: center;
       margin-bottom: 16px;
     }
 
     .pro-close-btn {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -260,6 +268,16 @@
       color: var(--text-muted);
       cursor: pointer;
       transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .pro-restore-panel {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .pro-restore-panel[hidden] {
+      display: none;
     }
 
     .pro-close-btn:hover {
@@ -2389,17 +2407,19 @@
         </div>
       </div>
 
-      <label class="pro-field-label" for="pro-restore-email">Email for receipt &amp; device restore</label>
-      <input type="email" id="pro-restore-email" class="pro-restore-input" style="width:100%"
-        placeholder="you@example.com" autocomplete="email" />
-
       <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
         <span id="pro-checkout-label">Unlock Downloads — ₹85/mo</span>
       </button>
 
       <div class="pro-restore-row-quiet">
         Already subscribed?
-        <button type="button" class="pro-restore-link" id="pro-restore-btn" onclick="restoreProSubscription()">Restore access</button>
+        <button type="button" class="pro-restore-link" id="pro-restore-toggle" onclick="toggleRestorePanel()">Restore access</button>
+      </div>
+
+      <div class="pro-restore-panel" id="pro-restore-panel" hidden>
+        <input type="email" id="pro-restore-email" class="pro-restore-input" placeholder="you@example.com"
+          autocomplete="email" />
+        <button type="button" class="btn-sm" id="pro-restore-btn" onclick="restoreProSubscription()">Restore</button>
       </div>
     </div>
   </div>
@@ -3228,13 +3248,23 @@
       });
     }
 
+    function toggleRestorePanel() {
+      const panel = document.getElementById('pro-restore-panel');
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) {
+        const input = document.getElementById('pro-restore-email');
+        if (input) setTimeout(() => input.focus(), 30);
+      }
+    }
+
     function openProModal() {
       setBillingCurrency(state.currency);
+      const panel = document.getElementById('pro-restore-panel');
+      if (panel) panel.hidden = true;
       const modal = document.getElementById('pro-modal');
       if (!modal) return;
       modal.classList.add('open');
-      const emailInput = document.getElementById('pro-restore-email');
-      if (emailInput && !state.isPro) setTimeout(() => emailInput.focus(), 40);
     }
 
     function closeProModal() {
@@ -3387,7 +3417,7 @@
         showToast(err.message || 'Restore failed.', 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Restore access';
+        btn.textContent = 'Restore';
       }
     }
 
