@@ -1320,53 +1320,30 @@
       background: rgba(239, 68, 68, 0.1);
     }
 
-    /* ─── FEATURES GRID ─── */
+    /* ─── EDITORIAL FOOTER NOTES ─── */
     .features-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
+      gap: 28px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-default);
     }
 
-    .feature-card {
-      background: rgba(15, 15, 25, 0.6);
-      border: 1px solid var(--border-default);
-      border-radius: 16px;
-      padding: 22px;
-    }
-
-    .feature-head {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-
-    .feature-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .feature-icon.blue {
-      color: var(--accent-blue);
-    }
-
-    .feature-icon.purple {
-      color: var(--accent-purple);
-    }
-
-    .feature-icon.green {
-      color: var(--accent-green);
+    .feature-note {
+      padding: 0;
     }
 
     .feature-title {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
     }
 
     .feature-desc {
       font-size: 13px;
+      line-height: 1.55;
       color: var(--text-muted);
     }
 
@@ -2385,47 +2362,19 @@
 
     </div>
 
-    <!-- ─── FEATURES GRID ─── -->
+    <!-- ─── EDITORIAL NOTES ─── -->
     <div class="features-grid">
-      <div class="feature-card">
-        <div class="feature-head">
-          <span class="feature-icon blue" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M3 9h18M9 21V9" />
-            </svg>
-          </span>
-          <h3 class="feature-title">Real FFmpeg 9:16 Reframe</h3>
-        </div>
-        <p class="feature-desc">Fits or crops 16:9 tutorials into crisp 720x1280 vertical MP4s with selectable
-          speaker/screen focus.</p>
+      <div class="feature-note">
+        <h3 class="feature-title">Watch it in parts, not one sitting</h3>
+        <p class="feature-desc">Long lectures feel lighter when every 60-second step is its own swipeable clip.</p>
       </div>
-      <div class="feature-card">
-        <div class="feature-head">
-          <span class="feature-icon purple" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="4 7 4 4 20 4 20 7" />
-              <line x1="9" y1="20" x2="15" y2="20" />
-              <line x1="12" y1="4" x2="12" y2="20" />
-            </svg>
-          </span>
-          <h3 class="feature-title">Burned-In Captions + SRT</h3>
-        </div>
-        <p class="feature-desc">Extracts YouTube subtitles or generates step cues, burns styled ASS subtitles, and
-          exports downloadable SRTs.</p>
+      <div class="feature-note">
+        <h3 class="feature-title">Frame the speaker or the code</h3>
+        <p class="feature-desc">Shift the crop left, center, or right so slides and talking heads stay in view.</p>
       </div>
-      <div class="feature-card">
-        <div class="feature-head">
-          <span class="feature-icon green" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 12h4l3-7 4 14 3-7h6" />
-            </svg>
-          </span>
-          <h3 class="feature-title">Zero-Delay SSE Streaming</h3>
-        </div>
-        <p class="feature-desc">Live Server-Sent Events stream real FFmpeg and yt-dlp progress with no artificial AI
-          waiting timers.</p>
+      <div class="feature-note">
+        <h3 class="feature-title">Keep clips offline when needed</h3>
+        <p class="feature-desc">Export vertical 9:16 MP4s and synced .SRT files anytime you want to save or repost.</p>
       </div>
     </div>
 
