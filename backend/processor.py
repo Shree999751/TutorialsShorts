@@ -73,7 +73,9 @@ def _get_ytdlp_cmd(player_clients: Optional[str] = None) -> list[str]:
         base = [sys.executable, "-m", "yt_dlp"]
 
     if shutil.which("node"):
-        base.extend(["--js-runtimes", "node", "--remote-components", "ejs:github"])
+        base.extend(["--js-runtimes", "node"])
+
+    base.append("--force-ipv4")
 
     proxy_url = os.environ.get("YTDLP_PROXY", "").strip()
     if proxy_url:
@@ -82,6 +84,8 @@ def _get_ytdlp_cmd(player_clients: Optional[str] = None) -> list[str]:
     cookies_file = _ensure_cookies_file()
     if cookies_file:
         base.extend(["--cookies", str(cookies_file)])
+        if player_clients:
+            base.extend(["--extractor-args", f"youtube:player_client={player_clients}"])
     else:
         clients = player_clients or "tv_simply,ios,android_vr,mweb,web"
         base.extend(["--extractor-args", f"youtube:player_client={clients}"])
@@ -546,7 +550,7 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
         cached = _STREAM_URL_CACHE.get(url)
         if cached and cached[0] > now:
             return cached[1]
-        attempts = [None] if _ensure_cookies_file() else [None, "tv,android", "mweb,ios"]
+        attempts = [None, "web_safari,mweb", "tv_simply"] if _ensure_cookies_file() else [None, "tv,android", "mweb,ios"]
         for clients in attempts:
             g_cmd = _get_ytdlp_cmd(clients) + [
                 "--no-playlist",
@@ -555,7 +559,10 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
                 "-g",
                 url,
             ]
-            code, out, _ = await asyncio.wait_for(run_subprocess(g_cmd), timeout=15)
+            try:
+                code, out, _ = await asyncio.wait_for(run_subprocess(g_cmd), timeout=20)
+            except asyncio.TimeoutError:
+                continue
             direct_urls = [u.strip() for u in out.splitlines() if u.strip()]
             if code == 0 and len(direct_urls) == 1:
                 _STREAM_URL_CACHE[url] = (now + 1200, direct_urls[0])
@@ -596,27 +603,36 @@ async def download_youtube_section(
             tmp_path.unlink(missing_ok=True)
             _STREAM_URL_CACHE.pop(url, None)
 
-        # Fallback: yt-dlp --download-sections
+        # Fallback: yt-dlp --download-sections across client fallbacks
         out_template = str(dest_path.with_suffix(".%(ext)s"))
-        cmd = _get_ytdlp_cmd() + [
-            "--concurrent-fragments", "8",
-            "--http-chunk-size", "10M",
-            "--download-sections", f"*{start:.2f}-{end:.2f}",
-            "-f", "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480][ext=mp4]/best[height<=720]/best",
-            "--merge-output-format", "mp4",
-            "--no-playlist",
-            "-o", out_template,
-            url,
-        ]
-        code, _, err = await asyncio.wait_for(run_subprocess(cmd), timeout=90)
-        if code == 0 and dest_path.exists():
-            return dest_path
-        candidates = [p for p in dest_path.parent.glob(f"{dest_path.stem}.*") if p.suffix in {".mp4", ".mkv", ".webm"}]
-        if candidates:
-            return candidates[0]
-        if "not a bot" in err.lower() or "sign in" in err.lower():
+        attempts = [None, "web_safari,mweb", "tv_simply"] if _ensure_cookies_file() else [None, "tv,android", "mweb,ios"]
+        last_err = "Timed out"
+        for clients in attempts:
+            cmd = _get_ytdlp_cmd(clients) + [
+                "--concurrent-fragments", "8",
+                "--http-chunk-size", "10M",
+                "--download-sections", f"*{start:.2f}-{end:.2f}",
+                "-f", "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480][ext=mp4]/best[height<=720]/best",
+                "--merge-output-format", "mp4",
+                "--no-playlist",
+                "-o", out_template,
+                url,
+            ]
+            try:
+                code, _, err = await asyncio.wait_for(run_subprocess(cmd), timeout=60)
+            except asyncio.TimeoutError:
+                last_err = "Timed out"
+                continue
+            if code == 0 and dest_path.exists():
+                return dest_path
+            candidates = [p for p in dest_path.parent.glob(f"{dest_path.stem}.*") if p.suffix in {".mp4", ".mkv", ".webm"}]
+            if candidates:
+                return candidates[0]
+            if err:
+                last_err = err
+        if "not a bot" in last_err.lower() or "sign in" in last_err.lower():
             raise RuntimeError("YouTube requires cookies.txt on this network.")
-        raise RuntimeError(f"Section download failed: {err[-300:] or 'Timed out'}")
+        raise RuntimeError(f"Section download failed: {last_err[-300:]}")
 
 
 async def download_youtube_video(
