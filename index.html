@@ -1318,6 +1318,39 @@
       background: rgba(239, 68, 68, 0.1);
     }
 
+    .site-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-default);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .site-footer-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .site-footer-link:hover {
+      color: var(--text-primary);
+    }
+
+    @media (max-width: 640px) {
+      .site-footer {
+        justify-content: center;
+        text-align: center;
+      }
+    }
+
     /* ─── TOAST NOTIFICATIONS ─── */
     .toast-container {
       position: fixed;
@@ -2325,6 +2358,11 @@
       </div>
 
     </div>
+
+    <footer class="site-footer">
+      <span>&copy; 2026 Tutorial Shorts. All rights reserved.</span>
+      <button type="button" class="site-footer-link" onclick="openProModal()">Offline Exports</button>
+    </footer>
 
   </div>
 
