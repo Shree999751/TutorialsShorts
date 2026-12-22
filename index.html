@@ -1477,6 +1477,10 @@
 
     .yt-pause-play-btn {
       display: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
       align-items: center;
       justify-content: center;
       width: 52px;
@@ -1486,6 +1490,10 @@
       border: 1px solid rgba(255, 255, 255, 0.28);
       color: #ffffff;
       pointer-events: none;
+    }
+
+    .yt-pause-play-btn svg {
+      margin-left: 2px;
     }
 
     .embed-stage.is-paused .yt-pause-play-btn {
