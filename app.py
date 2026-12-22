@@ -36,6 +36,7 @@ from backend.processor import (
     download_youtube_section,
     fetch_youtube_oembed,
     normalize_youtube_url,
+    plan_segments,
     render_reel,
 )
 
@@ -164,6 +165,10 @@ class CreateJobRequest(BaseModel):
     style: str = "cleantech"
     crop_mode: str = "center"
     captions_enabled: bool = True
+
+
+class SyncDurationRequest(BaseModel):
+    duration: float
 
 
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -319,6 +324,44 @@ async def get_job(job_id: str):
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
+
+
+@app.post("/api/jobs/{job_id}/sync-duration")
+async def sync_job_duration(job_id: str, body: SyncDurationRequest):
+    safe_id = _safe_job_id(job_id)
+    job = job_manager.get_job(safe_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.get("source_type") != "youtube" or body.duration <= 10.0 or body.duration > 86400.0:
+        return job
+
+    first_reel = (job.get("reels") or [{}])[0]
+    vid = first_reel.get("video_id") or ""
+    if not vid:
+        return job
+
+    segments = plan_segments(float(body.duration), job.get("target_duration", "60"))
+    embed_reels = [
+        {
+            "mode": "embed",
+            "video_id": vid,
+            "index": seg.index,
+            "total": seg.total,
+            "title": seg.title,
+            "start": int(seg.start),
+            "end": int(seg.start + seg.duration),
+            "duration": round(seg.duration, 1),
+            "cues": seg.cues,
+        }
+        for seg in segments
+    ]
+    updated = job_manager._update_job(
+        safe_id,
+        duration=float(body.duration),
+        reels=embed_reels,
+        message=f"Ready! {len(embed_reels)} scrollable shorts generated.",
+    )
+    return updated
 
 
 @app.delete("/api/jobs/{job_id}")

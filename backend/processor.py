@@ -200,32 +200,34 @@ async def fetch_youtube_oembed(url: str) -> dict:
             pass
 
         if not duration:
-            try:
-                p_req = urllib.request.Request(
-                    "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-                    data=json.dumps({
-                        "videoId": vid,
-                        "context": {"client": {"clientName": "ANDROID", "clientVersion": "19.09.37", "hl": "en", "gl": "US"}},
-                    }).encode("utf-8"),
-                    headers={"Content-Type": "application/json", "User-Agent": "com.google.android.youtube/19.09.37 (Linux; U; Android 14)"},
-                    method="POST",
-                )
-                with urllib.request.urlopen(p_req, timeout=4) as p_resp:
-                    pdata = json.loads(p_resp.read().decode("utf-8", errors="replace"))
-                ls = (pdata.get("videoDetails") or {}).get("lengthSeconds")
-                if ls:
-                    duration = float(ls)
-            except Exception:
-                pass
+            for client_ctx, ua in (
+                ({"clientName": "TVHTML5", "clientVersion": "7.20240724.13.00", "hl": "en", "gl": "US"}, "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36"),
+                ({"clientName": "ANDROID", "clientVersion": "19.09.37", "hl": "en", "gl": "US"}, "com.google.android.youtube/19.09.37 (Linux; U; Android 14)"),
+            ):
+                try:
+                    p_req = urllib.request.Request(
+                        "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                        data=json.dumps({"videoId": vid, "context": {"client": client_ctx}}).encode("utf-8"),
+                        headers={"Content-Type": "application/json", "User-Agent": ua},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(p_req, timeout=4) as p_resp:
+                        pdata = json.loads(p_resp.read().decode("utf-8", errors="replace"))
+                    ls = (pdata.get("videoDetails") or {}).get("lengthSeconds")
+                    if ls and float(ls) > 0:
+                        duration = float(ls)
+                        break
+                except Exception:
+                    pass
 
-        return float(duration or 1800.0), chapters
+        return float(duration or 1800.0), chapters, bool(duration)
 
     def _fetch() -> dict:
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             f_oe = pool.submit(_get_oembed)
             f_wm = pool.submit(_get_watch_meta)
             oe = f_oe.result()
-            duration, chapters = f_wm.result()
+            duration, chapters, duration_exact = f_wm.result()
         result = {
             "source": "youtube",
             "url": canonical,
@@ -233,11 +235,13 @@ async def fetch_youtube_oembed(url: str) -> dict:
             "title": oe.get("title") or "YouTube Tutorial",
             "uploader": oe.get("author_name") or "YouTube Creator",
             "duration": duration,
+            "duration_exact": duration_exact,
             "thumbnail": oe.get("thumbnail_url") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
             "chapters": chapters,
             "has_captions": False,
         }
-        _OEMBED_CACHE[vid] = (time.time() + 900, result)
+        if duration_exact:
+            _OEMBED_CACHE[vid] = (time.time() + 900, result)
         return dict(result)
 
     return await asyncio.to_thread(_fetch)

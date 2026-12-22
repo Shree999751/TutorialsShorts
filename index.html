@@ -2738,6 +2738,8 @@
         if (!res.ok) throw new Error(data.detail || 'Failed to start job');
 
         state.activeJobId = data.id;
+        state.activeDuration = Number(data.duration || 0);
+        state.syncedJobId = null;
         state.activeStyle = data.style || state.style;
         state.activeCrop = data.crop_mode || state.cropMode;
         state.activeCaptions = data.captions_enabled !== undefined ? Boolean(data.captions_enabled) : captionsEnabled;
@@ -2967,6 +2969,7 @@
         const e = ytCache.get(slide);
         if (e) e.active = true;
         activeYtPlayer = p;
+        if (typeof p.getDuration === 'function') syncRealYtDuration(p.getDuration());
         p.seekTo(start, true);
         p.setPlaybackRate(state.playbackRate);
         if (state.muted) {
@@ -3000,6 +3003,7 @@
               onStateChange: (ev) => {
                 const stg = slide.querySelector('.embed-stage');
                 if (ev.data === YT.PlayerState.PLAYING) {
+                  if (typeof ev.target.getDuration === 'function') syncRealYtDuration(ev.target.getDuration());
                   if (stg) stg.classList.remove('is-paused');
                   if (playBtn) playBtn.textContent = 'Pause';
                   if (!state.muted && typeof ev.target.unMute === 'function') {
@@ -3675,6 +3679,44 @@
       reels.forEach(appendReelCard);
     }
 
+    async function syncRealYtDuration(realDur) {
+      if (!state.activeJobId || !realDur || realDur <= 15) return;
+      if (state.syncedJobId === state.activeJobId) return;
+      if (Math.abs(realDur - (state.activeDuration || 0)) <= 20) {
+        state.syncedJobId = state.activeJobId;
+        return;
+      }
+      state.syncedJobId = state.activeJobId;
+      state.activeDuration = realDur;
+      try {
+        const res = await fetch(apiUrl(`/api/jobs/${state.activeJobId}/sync-duration`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ duration: realDur }),
+        });
+        if (!res.ok) return;
+        const job = await res.json();
+        const reels = job.reels || [];
+        if (!reels.length) return;
+        const slides = document.querySelectorAll('#feed-scroller .feed-slide');
+        const total = reels.length;
+        slides.forEach((s, i) => {
+          const pill = s.querySelector('.feed-overlay-top .feed-pill:first-child');
+          if (pill) pill.textContent = `PART ${i + 1} / ${total}`;
+          const fill = s.querySelector('.feed-bar-fill');
+          if (fill) fill.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
+        });
+        for (let i = slides.length; i < reels.length; i++) {
+          appendReelCard(reels[i]);
+        }
+        document.getElementById('active-summary-sub').textContent = `${total} scrollable parts ready (${reels[0].duration}s each).`;
+        document.getElementById('output-count').textContent = `${total} reels`;
+        loadJobs();
+      } catch {
+        // ignore network error
+      }
+    }
+
     function appendReelCard(reel) {
       const key = reel.filename || `embed_${reel.index}`;
       const grid = document.getElementById('reels-grid');
@@ -3811,6 +3853,8 @@
         return;
       }
       const job = await res.json();
+      state.activeDuration = Number(job.duration || 0);
+      state.syncedJobId = null;
       state.activeStyle = job.style || state.style;
       state.activeCrop = job.crop_mode || state.cropMode;
       state.activeCaptions = job.captions_enabled !== undefined ? Boolean(job.captions_enabled) : true;
