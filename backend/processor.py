@@ -149,26 +149,76 @@ async def fetch_youtube_oembed(url: str) -> dict:
         with urllib.request.urlopen(oembed_url, timeout=4) as resp:
             return json.loads(resp.read().decode("utf-8", errors="replace"))
 
+    def _parse_iso_duration(iso_str: str) -> Optional[float]:
+        m = re.match(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso_str or "")
+        if not m or not any(m.groups()):
+            return None
+        h, mins, s = (int(x or 0) for x in m.groups())
+        return float(h * 3600 + mins * 60 + s)
+
     def _get_watch_meta() -> tuple[float, list[dict]]:
-        duration = 1800.0
+        import gzip
+        duration: Optional[float] = None
         chapters: list[dict] = []
         try:
-            req = urllib.request.Request(canonical, headers={"User-Agent": "Mozilla/5.0", "Range": "bytes=0-650000"})
-            html = urllib.request.urlopen(req, timeout=3).read().decode("utf-8", errors="replace")
-            m = re.search(r'"lengthSeconds":"(\d+)"', html)
+            req = urllib.request.Request(
+                canonical,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+                    "Accept-Language": "en-US,en;q=0.9",
+                    "Accept-Encoding": "gzip",
+                    "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+667",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                raw = resp.read()
+                if resp.headers.get("Content-Encoding", "").lower() == "gzip":
+                    raw = gzip.decompress(raw)
+            html = raw.decode("utf-8", errors="replace")
+
+            m = re.search(r'"lengthSeconds"\s*:\s*"(\d+)"', html)
             if m:
                 duration = float(m.group(1))
+            if not duration:
+                m_ms = re.search(r'"approxDurationMs"\s*:\s*"(\d+)"', html)
+                if m_ms:
+                    duration = int(m_ms.group(1)) / 1000.0
+            if not duration:
+                m_iso = re.search(r'itemprop="duration"\s+content="(PT[^"]+)"', html)
+                if m_iso:
+                    duration = _parse_iso_duration(m_iso.group(1))
+
             ch_matches = re.findall(
                 r'"chapterRenderer":\{"title":\{"simpleText":"([^"]+)"\},"timeRangeStartMillis":(\d+)',
                 html,
             )
-            for idx, (ch_title, ms_str) in enumerate(ch_matches[:60]):
+            for idx, (ch_title, ms_str) in enumerate(ch_matches[:360]):
                 start_s = int(ms_str) / 1000.0
-                end_s = int(ch_matches[idx + 1][1]) / 1000.0 if idx + 1 < len(ch_matches) else duration
+                end_s = int(ch_matches[idx + 1][1]) / 1000.0 if idx + 1 < len(ch_matches) else (duration or 1800.0)
                 chapters.append({"title": ch_title, "start_time": start_s, "end_time": end_s})
         except Exception:
             pass
-        return duration, chapters
+
+        if not duration:
+            try:
+                p_req = urllib.request.Request(
+                    "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                    data=json.dumps({
+                        "videoId": vid,
+                        "context": {"client": {"clientName": "ANDROID", "clientVersion": "19.09.37", "hl": "en", "gl": "US"}},
+                    }).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "User-Agent": "com.google.android.youtube/19.09.37 (Linux; U; Android 14)"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(p_req, timeout=4) as p_resp:
+                    pdata = json.loads(p_resp.read().decode("utf-8", errors="replace"))
+                ls = (pdata.get("videoDetails") or {}).get("lengthSeconds")
+                if ls:
+                    duration = float(ls)
+            except Exception:
+                pass
+
+        return float(duration or 1800.0), chapters
 
     def _fetch() -> dict:
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -322,7 +372,7 @@ def plan_segments(
     raw_segments: list[tuple[str, float, float]] = []
 
     if target_duration == "full" and chapters:
-        for idx, ch in enumerate(chapters[:60]):
+        for idx, ch in enumerate(chapters[:360]):
             start = max(0.0, float(ch.get("start_time", 0)))
             end = float(ch.get("end_time", 0)) or (
                 float(chapters[idx + 1]["start_time"]) if idx + 1 < len(chapters) else total_duration
@@ -334,7 +384,7 @@ def plan_segments(
         if total_duration <= seg_len:
             raw_segments.append(("Full Tutorial Highlight", 0.0, total_duration))
         else:
-            count = min(60, max(1, math.ceil(total_duration / seg_len)))
+            count = min(360, max(1, math.ceil(total_duration / seg_len)))
             for i in range(count):
                 start = round(i * seg_len, 2)
                 dur = round(min(seg_len, total_duration - start), 2)
