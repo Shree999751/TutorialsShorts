@@ -166,6 +166,19 @@ async def ping():
     return {"ok": True}
 
 
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+async def serve_favicon():
+    icon_file = BASE_DIR / "favicon.svg"
+    if not icon_file.exists():
+        raise HTTPException(status_code=404, detail="favicon.svg not found")
+    return FileResponse(
+        path=icon_file,
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health_check():
     if not hasattr(health_check, "_deps"):
