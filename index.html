@@ -1423,6 +1423,8 @@
       aspect-ratio: 16 / 9;
       flex-shrink: 0;
       background: #000;
+      overflow: hidden;
+      border-radius: 10px;
     }
 
     .embed-stage .yt-slot,
@@ -1431,6 +1433,17 @@
       height: 100%;
       border: 0;
       display: block;
+      transition: transform 0.25s ease;
+    }
+
+    .embed-stage.crop-left iframe {
+      transform: scale(1.24);
+      transform-origin: left center;
+    }
+
+    .embed-stage.crop-right iframe {
+      transform: scale(1.24);
+      transform-origin: right center;
     }
 
     .embed-stage video.clip-video {
@@ -1439,6 +1452,76 @@
       object-fit: contain;
       display: block;
       background: #000;
+    }
+
+    .embed-stage.crop-left video.clip-video {
+      object-fit: cover;
+      object-position: left center;
+    }
+
+    .embed-stage.crop-right video.clip-video {
+      object-fit: cover;
+      object-position: right center;
+    }
+
+    /* ─── VISUAL STYLES IN LIVE FEED ─── */
+    .feed-live-caption {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      z-index: 2;
+      pointer-events: none;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #ffffff;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+    }
+
+    .feed-live-caption:empty {
+      display: none;
+    }
+
+    .feed-phone[data-style="hormozi"] .feed-live-caption {
+      background: rgba(0, 0, 0, 0.86);
+      border-color: rgba(250, 204, 21, 0.65);
+      color: #facc15;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      font-weight: 800;
+    }
+
+    .feed-phone[data-style="hormozi"] .feed-pill:first-child {
+      background: rgba(250, 204, 21, 0.16);
+      border-color: rgba(250, 204, 21, 0.5);
+      color: #fde047;
+    }
+
+    .feed-phone[data-style="hormozi"] .feed-bar-fill {
+      background: linear-gradient(90deg, #f59e0b, #facc15);
+    }
+
+    .feed-phone[data-style="minimalist"] .feed-live-caption {
+      background: rgba(17, 17, 17, 0.72);
+      border-color: rgba(255, 255, 255, 0.14);
+      font-weight: 500;
+      font-size: 12.5px;
+    }
+
+    .feed-phone[data-style="minimalist"] .feed-bar-fill {
+      background: #e4e4e7;
+    }
+
+    .feed-phone[data-style="cleantech"] .feed-pill:first-child {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(59, 130, 246, 0.45);
+      color: #93c5fd;
     }
 
     .clip-loading-pill {
@@ -2743,6 +2826,9 @@
         if (!res.ok) throw new Error(data.detail || 'Failed to start job');
 
         state.activeJobId = data.id;
+        state.activeStyle = data.style || state.style;
+        state.activeCrop = data.crop_mode || state.cropMode;
+        state.activeCaptions = data.captions_enabled !== undefined ? Boolean(data.captions_enabled) : captionsEnabled;
         openFeedView(data.title || 'Tutorial Reels');
         if (data.status === 'completed' && data.reels && data.reels.length) {
           setProgress(100, data.message || 'Ready!');
@@ -2956,6 +3042,7 @@
           const rel = Math.max(0, Math.min(dur, t - start));
           if (timerEl) timerEl.textContent = `${fmtSec(rel)} / ${fmtSec(dur)}`;
           if (seekEl) seekEl.value = String(Math.round((rel / dur) * 100));
+          updateLiveCaption(slide, rel);
           if (t >= end - 0.25) {
             activeYtPlayer.pauseVideo();
             activeYtPlayer.seekTo(start, true);
@@ -3149,6 +3236,7 @@
         const dur = vid.duration || 1;
         if (timerEl) timerEl.textContent = `${fmtSec(vid.currentTime)} / ${fmtSec(dur)}`;
         if (seekEl) seekEl.value = String(Math.round((vid.currentTime / dur) * 100));
+        updateLiveCaption(slide, vid.currentTime);
       });
 
       vid.addEventListener('ended', () => {
@@ -3677,6 +3765,16 @@
       reels.forEach(appendReelCard);
     }
 
+    function updateLiveCaption(slide, relSec) {
+      const capEl = slide && slide.querySelector('.feed-live-caption');
+      if (!capEl) return;
+      const cues = slide._cues;
+      if (!cues || !cues.length) { capEl.textContent = ''; return; }
+      const hit = cues.find(c => relSec >= Number(c.start || 0) && relSec <= Number(c.end || 0));
+      const nextText = hit ? hit.text : '';
+      if (capEl.textContent !== nextText) capEl.textContent = nextText;
+    }
+
     function appendReelCard(reel) {
       const key = reel.filename || `embed_${reel.index}`;
       const grid = document.getElementById('reels-grid');
@@ -3692,6 +3790,9 @@
 
       const isEmbed = reel.mode === 'embed';
       const timeRange = `${fmtSec(reel.start)} – ${fmtSec((reel.start || 0) + (reel.duration || 0))}`;
+      const activeStyle = state.activeStyle || state.style || 'cleantech';
+      const activeCrop = state.activeCrop || state.cropMode || 'center';
+      const captionsOn = state.activeCaptions !== undefined ? state.activeCaptions : document.getElementById('captions-toggle').checked;
 
       const scroller = document.getElementById('feed-scroller');
       const loader = document.getElementById('feed-loader-slide');
@@ -3699,14 +3800,15 @@
 
       const slide = document.createElement('div');
       slide.className = 'feed-slide';
+      slide._cues = (isEmbed && captionsOn && Array.isArray(reel.cues)) ? reel.cues : [];
       slide.innerHTML = `
-      <div class="feed-phone ${isEmbed ? 'embed-mode' : ''}">
+      <div class="feed-phone ${isEmbed ? 'embed-mode' : ''}" data-style="${escapeHtml(activeStyle)}">
         <div class="feed-overlay-top">
           <span class="feed-pill">PART ${reel.index} / ${reel.total}</span>
           <span class="feed-pill">${timeRange}</span>
         </div>
         ${isEmbed
-          ? `<div class="embed-stage">
+          ? `<div class="embed-stage crop-${escapeHtml(activeCrop)}">
                <div class="yt-slot" data-job="${state.activeJobId}" data-index="${reel.index}" data-total="${reel.total}" data-vid="${reel.video_id}" data-start="${Math.floor(reel.start)}" data-end="${Math.ceil(reel.start + reel.duration)}"></div>
                <div class="yt-tap-layer" onclick="handleStageTap(this)">
                  <span class="yt-pause-play-btn" aria-hidden="true">
@@ -3716,6 +3818,7 @@
                  </span>
                  <span class="tap-feedback" aria-hidden="true"></span>
                </div>
+               ${captionsOn ? '<div class="feed-live-caption" aria-live="off"></div>' : ''}
                <div class="yt-end-banner">
                  <div class="feed-end-title">Part ${reel.index} Complete</div>
                  <div class="feed-end-sub">Scroll down for Part ${Math.min(reel.total, reel.index + 1)}</div>
@@ -3809,6 +3912,9 @@
         return;
       }
       const job = await res.json();
+      state.activeStyle = job.style || state.style;
+      state.activeCrop = job.crop_mode || state.cropMode;
+      state.activeCaptions = job.captions_enabled !== undefined ? Boolean(job.captions_enabled) : true;
       document.getElementById('output-title').textContent = job.title || 'Generated Vertical Reels';
       openFeedView(job.title || 'Tutorial Reels');
       renderReels(job.reels || []);
