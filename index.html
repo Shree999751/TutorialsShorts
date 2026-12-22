@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tutorial Shorts – Turn Tutorials into 9:16 Reels</title>
+  <title>Tutorial Shorts | Turn Tutorials into 9:16 Reels</title>
   <meta name="theme-color" content="#020617" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="alternate icon" href="/favicon.ico" />
@@ -2436,7 +2436,7 @@
       </div>
 
       <button type="button" class="pro-cta-btn" id="pro-checkout-btn" onclick="startProCheckout()">
-        <span id="pro-checkout-label">Unlock Downloads — ₹94/mo</span>
+        <span id="pro-checkout-label">Unlock Downloads (₹94/mo)</span>
       </button>
 
       <div class="pro-restore-row-quiet">
@@ -2588,7 +2588,7 @@
         }
       } catch {
         document.getElementById('youtube-url').focus();
-        showToast('Clipboard access blocked — press Ctrl+V to paste.', 'info');
+        showToast('Clipboard access blocked. Press Ctrl+V to paste.', 'info');
       }
     }
 
@@ -3342,11 +3342,11 @@
       if (state.currency === 'INR') {
         if (fig) fig.textContent = '₹94';
         if (note) note.innerHTML = `${RAZORPAY_LOGO_SVG}<span>Razorpay · UPI &amp; Cards</span>`;
-        if (cta) cta.textContent = 'Unlock Downloads — ₹94/mo';
+        if (cta) cta.textContent = 'Unlock Downloads (₹94/mo)';
       } else {
         if (fig) fig.textContent = '$1';
         if (note) note.innerHTML = `${DODO_LOGO_SVG}<span>Dodo · Cards &amp; Apple Pay</span>`;
-        if (cta) cta.textContent = 'Unlock Downloads — $1/mo';
+        if (cta) cta.textContent = 'Unlock Downloads ($1/mo)';
       }
     }
 
@@ -3685,7 +3685,7 @@
       document.getElementById('active-summary-sub').textContent = `${reel.total} scrollable part${reel.total === 1 ? '' : 's'} ready (${reel.duration}s each).`;
 
       const isEmbed = reel.mode === 'embed';
-      const timeRange = `${fmtSec(reel.start)} – ${fmtSec((reel.start || 0) + (reel.duration || 0))}`;
+      const timeRange = `${fmtSec(reel.start)} - ${fmtSec((reel.start || 0) + (reel.duration || 0))}`;
       const activeStyle = state.activeStyle || state.style || 'cleantech';
       const activeCrop = state.activeCrop || state.cropMode || 'center';
       const captionsOn = state.activeCaptions !== undefined ? state.activeCaptions : document.getElementById('captions-toggle').checked;
