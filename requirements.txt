@@ -2,3 +2,5 @@ fastapi>=0.115.0
 uvicorn[standard]>=0.30.0
 python-multipart>=0.0.9
 yt-dlp[default]>=2026.12.12
+opencv-python-headless>=4.10.0
+numpy>=1.26.0

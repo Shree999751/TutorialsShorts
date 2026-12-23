@@ -727,8 +727,124 @@ async def download_youtube_video(
     return video_path, cues
 
 
-async def _extract_rgb_frame(input_arg: str, seek_sec: Optional[float] = None, w: int = 160, h: int = 90) -> bytes:
-    """Extract a tiny raw RGB24 frame via FFmpeg for fast horizontal saliency analysis."""
+_YUNET_MODEL_PATH = Path(__file__).resolve().parent / "models" / "face_detection_yunet_2023mar.onnx"
+_YUNET_CACHE: dict[tuple[int, int], object] = {}
+
+
+def _get_yunet_detector(w: int, h: int):
+    """Load and cache OpenCV YuNet face detector (~230KB ONNX, ~30MB RAM)."""
+    key = (w, h)
+    if key in _YUNET_CACHE:
+        return _YUNET_CACHE[key]
+    if not _YUNET_MODEL_PATH.exists():
+        return None
+    try:
+        import cv2
+        det = cv2.FaceDetectorYN.create(
+            model=str(_YUNET_MODEL_PATH),
+            config="",
+            input_size=(w, h),
+            score_threshold=0.55,
+            nms_threshold=0.3,
+            top_k=10,
+        )
+        _YUNET_CACHE[key] = det
+        return det
+    except Exception:
+        return None
+
+
+def _detect_faces_yunet(frame_a: bytes, frame_b: bytes = b"", w: int = 320, h: int = 180) -> dict:
+    """Detect faces & active speaker motion using OpenCV YuNet + NumPy."""
+    if len(frame_a) != w * h * 3:
+        return {"count": 0, "best_ratio": 0.5, "faces": []}
+    det = _get_yunet_detector(w, h)
+    if det is None:
+        return {"count": 0, "best_ratio": 0.5, "faces": []}
+    try:
+        import cv2
+        import numpy as np
+        arr_a = np.frombuffer(frame_a, dtype=np.uint8).reshape((h, w, 3))
+        bgr_a = cv2.cvtColor(arr_a, cv2.COLOR_RGB2BGR)
+        _, faces = det.detect(bgr_a)
+        if faces is None or len(faces) == 0:
+            return {"count": 0, "best_ratio": 0.5, "faces": []}
+
+        arr_b = np.frombuffer(frame_b, dtype=np.uint8).reshape((h, w, 3)) if len(frame_b) == w * h * 3 else None
+        win_w = w * (9.0 / 16.0) * (9.0 / 16.0)
+        half = win_w / 2.0
+        span = max(1.0, w - win_w)
+
+        scored = []
+        for f in faces:
+            x, y, fw, fh = float(f[0]), float(f[1]), float(f[2]), float(f[3])
+            conf = float(f[-1])
+            cx = max(0.0, min(float(w), x + fw * 0.5))
+            ratio = max(0.0, min(1.0, (cx - half) / span))
+            area = max(1.0, fw * fh) / float(w * h)
+            motion = 0.0
+            if arr_b is not None:
+                x0 = max(0, int(x))
+                y0 = max(0, int(y + fh * 0.45))  # lower face / mouth region
+                x1 = min(w, int(x + fw))
+                y1 = min(h, int(y + fh))
+                if x1 > x0 and y1 > y0:
+                    diff = np.abs(arr_a[y0:y1, x0:x1].astype(np.int16) - arr_b[y0:y1, x0:x1].astype(np.int16))
+                    motion = float(np.mean(diff)) / 255.0
+            score = area * (1.0 + motion * 8.0) * conf
+            scored.append({"cx_pct": int(round(ratio * 100)), "ratio": ratio, "conf": round(conf, 2), "score": score})
+
+        scored.sort(key=lambda item: item["score"], reverse=True)
+        return {"count": len(scored), "best_ratio": scored[0]["ratio"], "faces": scored}
+    except Exception:
+        return {"count": 0, "best_ratio": 0.5, "faces": []}
+
+
+async def _gemini_vision_crop(frame_a: bytes, w: int = 320, h: int = 180, context: str = "") -> Optional[tuple[int, str]]:
+    """Optional Gemini 2.5 Flash Vision bounding-box crop when GEMINI_API_KEY is configured."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key or len(frame_a) != w * h * 3:
+        return None
+
+    def _call() -> Optional[tuple[int, str]]:
+        import base64
+        import urllib.request
+        import cv2
+        import numpy as np
+        arr = np.frombuffer(frame_a, dtype=np.uint8).reshape((h, w, 3))
+        ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(arr, cv2.COLOR_RGB2BGR), [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+        if not ok:
+            return None
+        b64 = base64.b64encode(jpg.tobytes()).decode("ascii")
+        payload = json.dumps({
+            "contents": [{
+                "parts": [
+                    {"inline_data": {"mime_type": "image/jpeg", "data": b64}},
+                    {"text": f"Find the main subject (active speaker face or main code/slide focus) in this 16:9 frame. Context: {context[:200]}. Return ONLY JSON: {{\"x\": <int 0-100 where 0=left, 50=center, 100=right>, \"reason\": \"<2-3 words>\"}}"},
+                ]
+            }],
+            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        txt = data["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(txt)
+        return max(0, min(100, int(parsed["x"]))), str(parsed.get("reason") or "AI vision")[:28]
+
+    try:
+        return await asyncio.to_thread(_call)
+    except Exception:
+        return None
+
+
+async def _extract_rgb_frame(input_arg: str, seek_sec: Optional[float] = None, w: int = 320, h: int = 180) -> bytes:
+    """Extract a lightweight raw RGB24 frame via FFmpeg for YuNet face & saliency analysis."""
     cmd = ["ffmpeg", "-y", "-v", "error"]
     if seek_sec is not None:
         cmd.extend(["-ss", f"{max(0.0, seek_sec):.2f}"])
@@ -757,69 +873,64 @@ async def _extract_rgb_frame(input_arg: str, seek_sec: Optional[float] = None, w
     return b""
 
 
-def _analyze_rgb_zones(frame_a: bytes, frame_b: bytes = b"", w: int = 160, h: int = 90) -> dict:
-    """Compute 5-zone horizontal skin, motion, and edge telemetry + best crop ratio."""
+def _analyze_rgb_zones(frame_a: bytes, frame_b: bytes = b"", w: int = 320, h: int = 180) -> dict:
+    """Use OpenCV YuNet face/speaker detection + NumPy 5-zone edge/motion saliency."""
     if len(frame_a) != w * h * 3:
-        return {"zones": [], "best_ratio": 0.5, "dominant": "center"}
-    has_b = len(frame_b) == w * h * 3
-    y_start, y_end = int(h * 0.08), int(h * 0.90)
-    skin_cols = [0.0] * w
-    edge_cols = [0.0] * w
-    mot_cols = [0.0] * w
+        return {"zones": [], "best_ratio": 0.5, "dominant": "center", "faces": 0}
 
-    for y in range(y_start, y_end):
-        row_off = y * w * 3
-        for x in range(1, w - 1):
-            idx = row_off + x * 3
-            r, g, b = frame_a[idx], frame_a[idx + 1], frame_a[idx + 2]
-            if r > 95 and g > 40 and b > 20 and (max(r, g, b) - min(r, g, b)) > 15 and abs(r - g) > 15 and r > g and r > b:
-                skin_cols[x] += 1.0
-            pr, pg, pb = frame_a[idx - 3], frame_a[idx - 2], frame_a[idx - 1]
-            edge_cols[x] += (abs(r - pr) + abs(g - pg) + abs(b - pb)) / 765.0
-            if has_b:
-                mot_cols[x] += (abs(r - frame_b[idx]) + abs(g - frame_b[idx + 1]) + abs(b - frame_b[idx + 2])) / 765.0
+    yunet = _detect_faces_yunet(frame_a, frame_b, w, h)
+    try:
+        import numpy as np
+        arr_a = np.frombuffer(frame_a, dtype=np.uint8).reshape((h, w, 3)).astype(np.float32)
+        y0, y1 = int(h * 0.08), int(h * 0.90)
+        sub_a = arr_a[y0:y1]
+        edge_cols = np.mean(np.abs(np.diff(sub_a, axis=1, prepend=sub_a[:, :1])), axis=(0, 2)) / 255.0
+        if len(frame_b) == w * h * 3:
+            arr_b = np.frombuffer(frame_b, dtype=np.uint8).reshape((h, w, 3)).astype(np.float32)
+            mot_cols = np.mean(np.abs(sub_a - arr_b[y0:y1]), axis=(0, 2)) / 255.0
+        else:
+            mot_cols = np.zeros(w, dtype=np.float32)
 
-    zones = []
-    zw = w // 5
-    for zi in range(5):
-        x0, x1 = zi * zw, (zi + 1) * zw if zi < 4 else w
-        area = max(1, (x1 - x0) * (y_end - y_start))
-        zones.append({
-            "pct": zi * 25,  # 0, 25, 50, 75, 100
-            "skin": round(sum(skin_cols[x0:x1]) / area, 3),
-            "edge": round(sum(edge_cols[x0:x1]) / area, 3),
-            "motion": round(sum(mot_cols[x0:x1]) / area, 3),
-        })
+        zones = []
+        zw = w // 5
+        for zi in range(5):
+            x0, x1 = zi * zw, (zi + 1) * zw if zi < 4 else w
+            face_here = sum(1 for f in yunet["faces"] if abs(f["cx_pct"] - zi * 25) <= 18)
+            zones.append({
+                "pct": zi * 25,
+                "faces": face_here,
+                "edge": round(float(np.mean(edge_cols[x0:x1])), 3),
+                "motion": round(float(np.mean(mot_cols[x0:x1])), 3),
+            })
 
-    # Score columns without center-pull penalty so off-center speakers/code win cleanly
-    col_scores = [skin_cols[x] * 3.2 + mot_cols[x] * 2.0 + edge_cols[x] * 1.1 for x in range(w)]
-    win_w = max(16, int(w * (9.0 / 16.0) * (9.0 / 16.0)))
-    half = win_w // 2
-    best_x = w // 2
-    best_sum = -1.0
-    for cx in range(half, w - half + 1):
-        s = sum(col_scores[cx - half:cx + half])
-        if s > best_sum:
-            best_sum = s
-            best_x = cx
+        if yunet["count"] >= 1:
+            return {
+                "zones": zones,
+                "best_ratio": yunet["best_ratio"],
+                "dominant": "speaker",
+                "faces": yunet["count"],
+            }
 
-    span = max(1, w - 2 * half)
-    best_ratio = max(0.0, min(1.0, (best_x - half) / span)) if best_sum > 0 else 0.5
-    top_skin = max(zones, key=lambda z: z["skin"])
-    dominant = "speaker" if top_skin["skin"] >= 0.04 else "screen"
-    return {"zones": zones, "best_ratio": best_ratio, "dominant": dominant}
+        col_scores = mot_cols * 2.2 + edge_cols * 1.2
+        win_w = max(16, int(w * (9.0 / 16.0) * (9.0 / 16.0)))
+        kernel = np.ones(win_w, dtype=np.float32)
+        conv = np.convolve(col_scores, kernel, mode="valid")
+        best_left = int(np.argmax(conv)) if len(conv) else 0
+        span = max(1, w - win_w)
+        best_ratio = max(0.0, min(1.0, best_left / span))
+        return {"zones": zones, "best_ratio": best_ratio, "dominant": "screen", "faces": 0}
+    except Exception:
+        return {"zones": [], "best_ratio": yunet["best_ratio"], "dominant": "speaker" if yunet["count"] else "center", "faces": yunet["count"]}
 
 
-def _score_rgb_columns(frame_a: bytes, frame_b: bytes = b"", w: int = 160, h: int = 90, focus_hint: str = "balanced") -> float:
-    """Return optimal horizontal crop ratio [0.0..1.0] from skin-tone, motion, and edge energy."""
+def _score_rgb_columns(frame_a: bytes, frame_b: bytes = b"", w: int = 320, h: int = 180, focus_hint: str = "balanced") -> float:
+    """Return optimal horizontal crop ratio [0.0..1.0] prioritizing YuNet faces, then edge/motion."""
     info = _analyze_rgb_zones(frame_a, frame_b, w, h)
+    if info.get("faces", 0) >= 1 and focus_hint != "content":
+        return info["best_ratio"]
     if not info["zones"]:
-        return 0.5
-    if focus_hint == "speaker":
-        best_z = max(info["zones"], key=lambda z: z["skin"] * 3.0 + z["motion"])
-        if best_z["skin"] >= 0.03:
-            return best_z["pct"] / 100.0
-    elif focus_hint == "content":
+        return info["best_ratio"]
+    if focus_hint == "content":
         best_z = max(info["zones"], key=lambda z: z["edge"] * 2.0 + z["motion"] * 1.5)
         return best_z["pct"] / 100.0
     return info["best_ratio"]
