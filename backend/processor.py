@@ -1120,7 +1120,7 @@ async def render_reel(
         "-b:a", "96k",
         "-movflags", "+faststart",
         str(output_mp4),
-    ]
+    ])
     code, _, err = await run_subprocess(cmd)
     if code != 0 or not output_mp4.exists():
         raise RuntimeError(f"FFmpeg failed on segment {segment.index}: {err[-500:]}")
