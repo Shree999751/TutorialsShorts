@@ -869,8 +869,8 @@ async def _groq_crop_bias(text_context: str) -> str:
         return "balanced"
 
 
-async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dict]) -> list[tuple[int, str]]:
-    """Sample real YouTube frames (1.jpg, 2.jpg, 3.jpg) and use Groq AI to plan per-reel 9:16 crop_x + reason."""
+async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dict]) -> list[dict]:
+    """Sample real YouTube frames (1.jpg, 2.jpg, 3.jpg) and use Groq AI to plan dynamic per-reel keyframes."""
     frame_urls = [f"https://i.ytimg.com/vi/{video_id}/{i}.jpg" for i in (1, 2, 3)]
     frames = await asyncio.gather(*(_extract_rgb_frame(u, None) for u in frame_urls))
     analyses = [_analyze_rgb_zones(f) for f in frames]
@@ -879,16 +879,23 @@ async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dic
     fallback_pcts = [int(round(a["best_ratio"] * 100)) for a in analyses]
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
 
-    def _fallback_list() -> list[tuple[int, str]]:
-        out: list[tuple[int, str]] = []
+    def _fallback_list() -> list[dict]:
+        out: list[dict] = []
         n = max(1, len(reels))
-        for idx, _ in enumerate(reels):
+        for idx, r in enumerate(reels):
             bucket = min(2, int((idx / n) * 3))
             a = analyses[bucket] if analyses[bucket]["zones"] else (valid[0] if valid else {"best_ratio": 0.5, "dominant": "center"})
             pct = int(round(a["best_ratio"] * 100))
             side = "left" if pct < 38 else ("right" if pct > 62 else "center")
             reason = f"{'Speaker' if a['dominant'] == 'speaker' else 'Focus'} {side}"
-            out.append((pct, reason))
+            dur = float(r.get("duration") or 60)
+            alt_a = analyses[min(2, bucket + 1)] if valid else a
+            alt_pct = int(round(alt_a["best_ratio"] * 100)) if alt_a["zones"] else pct
+            kfs = [{"t": 0.0, "x": pct, "reason": reason}]
+            if abs(alt_pct - pct) >= 10 and dur >= 16:
+                alt_side = "left" if alt_pct < 38 else ("right" if alt_pct > 62 else "center")
+                kfs.append({"t": round(dur * 0.5, 1), "x": alt_pct, "reason": f"Track {alt_side}"})
+            out.append({"crop_x": pct, "crop_reason": reason, "keyframes": kfs})
         return out
 
     if not api_key or not reels:
@@ -897,13 +904,14 @@ async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dic
     sample_reels = [
         {
             "i": r["index"],
+            "dur": int(r.get("duration") or 60),
             "title": r.get("title", ""),
-            "text": " ".join(c.get("text", "") for c in (r.get("cues") or [])[:2])[:140],
+            "text": " | ".join(f"{int(c.get('start', 0) - float(r.get('start', 0)))}s:{c.get('text', '')}" for c in (r.get("cues") or [])[:4])[:220],
         }
-        for r in reels[:18]
+        for r in reels[:14]
     ]
 
-    def _ask_groq() -> list[tuple[int, str]]:
+    def _ask_groq() -> list[dict]:
         import urllib.request
         prompt_data = {
             "video_title": title,
@@ -915,18 +923,18 @@ async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dic
         }
         payload = json.dumps({
             "model": "openai/gpt-oss-120b",
-            "temperature": 0.2,
-            "max_tokens": 1200,
+            "temperature": 0.25,
+            "max_tokens": 1800,
             "response_format": {"type": "json_object"},
             "messages": [
                 {
                     "role": "system",
                     "content": (
-                        "You are an AI 9:16 video reframing director. Given real 5-zone frame telemetry "
-                        "(pct 0=far-left, 50=center, 100=far-right; skin=speaker face, edge=code/slides) "
-                        "and segment transcripts, choose the optimal horizontal crop_x (integer 0-100) and a crisp "
-                        "2-3 word reason for each segment. Return JSON: "
-                        "{\"crops\": [{\"i\": 1, \"crop_x\": 78, \"reason\": \"Speaker on right\"}, ...]}"
+                        "You are an AI 9:16 dynamic camera director for short-form video clipping. "
+                        "Given 5-zone frame telemetry (pct 0=far-left, 50=center, 100=far-right; skin=speaker face, edge=code/slides) "
+                        "and timestamped segment cues, plan 1-3 dynamic camera keyframes per segment so the 9:16 frame follows the speaker, "
+                        "guest, or active code/slides as the clip progresses. Return JSON: "
+                        "{\"crops\": [{\"i\": 1, \"keyframes\": [{\"t\": 0, \"x\": 75, \"reason\": \"Speaker right\"}, {\"t\": 18, \"x\": 32, \"reason\": \"Code demo\"}]}]}"
                     ),
                 },
                 {"role": "user", "content": json.dumps(prompt_data)},
@@ -942,18 +950,38 @@ async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dic
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=6) as resp:
+        with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         parsed = json.loads(data["choices"][0]["message"]["content"])
         crops = parsed.get("crops") or []
-        by_idx = {int(c["i"]): (max(0, min(100, int(c["crop_x"]))), str(c.get("reason") or "AI focus")[:28]) for c in crops if "i" in c and "crop_x" in c}
+        by_idx: dict[int, dict] = {}
+        for c in crops:
+            if "i" not in c:
+                continue
+            raw_kfs = c.get("keyframes") or []
+            kfs = []
+            for k in raw_kfs[:4]:
+                if "x" in k:
+                    kfs.append({
+                        "t": max(0.0, float(k.get("t", 0))),
+                        "x": max(0, min(100, int(k["x"]))),
+                        "reason": str(k.get("reason") or "AI track")[:28],
+                    })
+            kfs.sort(key=lambda item: item["t"])
+            if not kfs and "crop_x" in c:
+                kfs = [{"t": 0.0, "x": max(0, min(100, int(c["crop_x"]))), "reason": str(c.get("reason") or "AI focus")[:28]}]
+            if kfs:
+                by_idx[int(c["i"])] = {
+                    "crop_x": kfs[0]["x"],
+                    "crop_reason": kfs[0]["reason"],
+                    "keyframes": kfs,
+                }
         fb = _fallback_list()
-        result: list[tuple[int, str]] = []
+        result: list[dict] = []
         for pos, r in enumerate(reels):
             if r["index"] in by_idx:
                 result.append(by_idx[r["index"]])
             elif by_idx:
-                # Interpolate/reuse nearest analyzed segment decision for later parts
                 nearest = min(by_idx.keys(), key=lambda k: abs(k - r["index"]))
                 result.append(by_idx[nearest])
             else:
@@ -966,23 +994,6 @@ async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dic
         return _fallback_list()
 
 
-async def detect_subject_crop_x(
-    source_path: Path,
-    start: float,
-    duration: float,
-    cue_text: str = "",
-) -> float:
-    """Detect horizontal crop ratio [0.0..1.0] for AI Auto subject framing."""
-    t1 = start + max(0.2, duration * 0.25)
-    t2 = start + max(0.5, duration * 0.65)
-    frame_a, frame_b, bias = await asyncio.gather(
-        _extract_rgb_frame(str(source_path), t1),
-        _extract_rgb_frame(str(source_path), t2),
-        _groq_crop_bias(cue_text),
-    )
-    return _score_rgb_columns(frame_a, frame_b, focus_hint=bias)
-
-
 async def detect_thumbnail_crop_x(thumbnail_url: str, title: str = "") -> int:
     """Detect horizontal crop percentage [0..100] from a YouTube thumbnail + title."""
     if not thumbnail_url:
@@ -993,6 +1004,52 @@ async def detect_thumbnail_crop_x(thumbnail_url: str, title: str = "") -> int:
     )
     ratio = _score_rgb_columns(frame_a, focus_hint=bias)
     return int(round(ratio * 100))
+
+
+async def detect_subject_keyframes(
+    source_path: Path,
+    start: float,
+    duration: float,
+    cue_text: str = "",
+) -> list[tuple[float, float]]:
+    """Sample frames across the clip to build smooth dynamic 9:16 subject-tracking keyframes."""
+    n_samples = 5 if duration >= 20 else (3 if duration >= 6 else 2)
+    rel_times = [round((i / max(1, n_samples - 1)) * max(0.5, duration - 0.5), 2) for i in range(n_samples)]
+    tasks = [_extract_rgb_frame(str(source_path), start + rt) for rt in rel_times]
+    results = await asyncio.gather(*tasks, _groq_crop_bias(cue_text))
+    frames = results[:-1]
+    bias = results[-1]
+
+    raw_pts: list[tuple[float, float]] = []
+    for idx, rt in enumerate(rel_times):
+        fa = frames[idx]
+        fb = frames[idx + 1] if idx + 1 < len(frames) else (frames[idx - 1] if idx > 0 else b"")
+        ratio = _score_rgb_columns(fa, fb, focus_hint=bias)
+        raw_pts.append((rt, ratio))
+
+    # Smooth micro-jitter (< 0.08) so panning is steady and natural
+    smoothed: list[tuple[float, float]] = [raw_pts[0]]
+    for rt, ratio in raw_pts[1:]:
+        if abs(ratio - smoothed[-1][1]) >= 0.08:
+            smoothed.append((rt, ratio))
+    return smoothed
+
+
+def _build_ffmpeg_dynamic_crop_expr(keyframes: list[tuple[float, float]]) -> str:
+    """Build a piecewise-linear FFmpeg crop filter panning smoothly across keyframes."""
+    if len(keyframes) <= 1:
+        ratio = keyframes[0][1] if keyframes else 0.5
+        return f"crop=min(iw\\,ih*9/16):ih:(iw-min(iw\\,ih*9/16))*{ratio:.4f}:0"
+
+    expr = f"{keyframes[-1][1]:.4f}"
+    for i in range(len(keyframes) - 2, -1, -1):
+        t0, r0 = keyframes[i]
+        t1, r1 = keyframes[i + 1]
+        dt = max(0.1, t1 - t0)
+        # Smoothly ease from r0 to r1 over the transition window
+        seg_expr = f"({r0:.4f}+({r1 - r0:.4f})*min(1\\,max(0\\,(t-{t0:.2f})/{dt:.2f})))"
+        expr = f"if(lt(t\\,{t1:.2f})\\,{seg_expr}\\,{expr})"
+    return f"crop=min(iw\\,ih*9/16):ih:'(iw-min(iw\\,ih*9/16))*({expr})':0"
 
 
 async def render_reel(
@@ -1008,24 +1065,26 @@ async def render_reel(
     ass_path = output_mp4.with_suffix(".ass")
     write_captions(segment, style, ass_path, output_srt)
 
-    crop_ratio: Optional[float] = None
+    crop_filter: Optional[str] = None
     if crop_mode == "left":
-        crop_ratio = 0.0
+        crop_filter = "crop=min(iw\\,ih*9/16):ih:0:0"
     elif crop_mode == "right":
-        crop_ratio = 1.0
+        crop_filter = "crop=min(iw\\,ih*9/16):ih:(iw-min(iw\\,ih*9/16)):0"
     elif crop_mode.startswith("manual:"):
         try:
             pct = float(crop_mode.split(":", 1)[1])
-            crop_ratio = max(0.0, min(1.0, pct / 100.0))
+            ratio = max(0.0, min(1.0, pct / 100.0))
         except ValueError:
-            crop_ratio = 0.5
+            ratio = 0.5
+        crop_filter = f"crop=min(iw\\,ih*9/16):ih:(iw-min(iw\\,ih*9/16))*{ratio:.4f}:0"
     elif crop_mode == "auto":
         cue_sample = " ".join(c.get("text", "") for c in segment.cues[:4]) or segment.title
-        crop_ratio = await detect_subject_crop_x(source_path, segment.start, segment.duration, cue_sample)
+        kfs = await detect_subject_keyframes(source_path, segment.start, segment.duration, cue_sample)
+        crop_filter = _build_ffmpeg_dynamic_crop_expr(kfs)
 
-    if crop_ratio is not None:
+    if crop_filter is not None:
         vf_parts = [
-            f"crop=min(iw\\,ih*9/16):ih:(iw-min(iw\\,ih*9/16))*{crop_ratio:.4f}:0",
+            crop_filter,
             "scale=720:1280:flags=fast_bilinear",
         ]
     else:

@@ -157,11 +157,12 @@ class JobManager:
             auto_crop_x = 50
             if crop_mode == "auto":
                 planned_crops = await plan_auto_crops_for_youtube(meta["id"], meta.get("title") or "", embed_reels)
-                for r, (cx, reason) in zip(embed_reels, planned_crops):
-                    r["crop_x"] = cx
-                    r["crop_reason"] = reason
+                for r, info in zip(embed_reels, planned_crops):
+                    r["crop_x"] = info["crop_x"]
+                    r["crop_reason"] = info["crop_reason"]
+                    r["keyframes"] = info.get("keyframes", [])
                 if planned_crops:
-                    auto_crop_x = planned_crops[0][0]
+                    auto_crop_x = planned_crops[0]["crop_x"]
             self._update_job(
                 job_id,
                 url=meta["url"],

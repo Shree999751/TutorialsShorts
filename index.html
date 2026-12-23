@@ -1462,7 +1462,7 @@
       max-width: none !important;
       height: 100% !important;
       transform: translateX(calc(-1 * var(--crop-x, 50%)));
-      transition: left 0.25s ease, transform 0.25s ease;
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .embed-stage video.clip-video {
@@ -3330,6 +3330,7 @@
             return;
           }
           const rel = Math.max(0, Math.min(dur, t - start));
+          applyDynamicCropForTime(slide, rel);
           if (timerEl) timerEl.textContent = `${fmtSec(rel)} / ${fmtSec(dur)}`;
           if (seekEl) seekEl.value = String(Math.round((rel / dur) * 100));
           if (t >= end - 0.25) {
@@ -3494,6 +3495,9 @@
 
       vid.addEventListener('play', () => {
         if (activeClipVideo === vid && playBtn) playBtn.textContent = 'Pause';
+      });
+      vid.addEventListener('timeupdate', () => {
+        if (activeClipVideo === vid) applyDynamicCropForTime(slide, vid.currentTime || 0);
       });
       vid.addEventListener('pause', () => {
         if (activeClipVideo === vid && playBtn && !vid.ended) playBtn.textContent = 'Play';
@@ -4168,7 +4172,7 @@
         cropStyleAttr = `style="--crop-x: ${pct}%"`;
       }
       const aiBadgeHtml = (activeCrop === 'auto' && reel.crop_reason)
-        ? `<span class="feed-pill" style="background:rgba(0,112,243,0.18);border-color:rgba(0,112,243,0.45);color:#60a5fa;">AI ${Math.round(Number(reel.crop_x ?? state.activeAutoCropX ?? 50))}% · ${escapeHtml(reel.crop_reason)}</span>`
+        ? `<span class="feed-pill ai-track-badge" style="background:rgba(0,112,243,0.18);border-color:rgba(0,112,243,0.45);color:#60a5fa;">AI ${Math.round(Number(reel.crop_x ?? state.activeAutoCropX ?? 50))}% · ${escapeHtml(reel.crop_reason)}</span>`
         : '';
       const captionsOn = state.activeCaptions !== undefined ? state.activeCaptions : document.getElementById('captions-toggle').checked;
 
@@ -4179,6 +4183,7 @@
       const slide = document.createElement('div');
       slide.className = 'feed-slide';
       slide._cues = (isEmbed && captionsOn && Array.isArray(reel.cues)) ? reel.cues : [];
+      slide._keyframes = (activeCrop === 'auto' && Array.isArray(reel.keyframes)) ? reel.keyframes : [];
       slide.innerHTML = `
       <div class="feed-phone ${isEmbed ? 'embed-mode' : ''}" data-style="${escapeHtml(activeStyle)}">
         <div class="feed-overlay-top">
@@ -4410,6 +4415,22 @@
       } catch {
         showToast('Backend offline. Run start_app.bat to connect.', 'error');
       }
+    }
+
+    function applyDynamicCropForTime(slide, relSec) {
+      const kfs = slide && slide._keyframes;
+      if (!kfs || !kfs.length) return;
+      let active = kfs[0];
+      for (let i = 1; i < kfs.length; i++) {
+        if (relSec >= Number(kfs[i].t || 0)) active = kfs[i];
+      }
+      if (slide._activeKfX === active.x && slide._activeKfReason === active.reason) return;
+      slide._activeKfX = active.x;
+      slide._activeKfReason = active.reason;
+      const stage = slide.querySelector('.embed-stage.is-cropped');
+      if (stage) stage.style.setProperty('--crop-x', `${active.x}%`);
+      const badge = slide.querySelector('.ai-track-badge');
+      if (badge && active.reason) badge.textContent = `AI ${active.x}% · ${active.reason}`;
     }
 
     function escapeHtml(str) {
