@@ -4009,28 +4009,68 @@
       btn.disabled = true;
       btn.textContent = 'Preparing MP4...';
       try {
-        const res = await fetch(apiUrl(`/api/jobs/${jobId}/reels/${index}/render-download`), {
-          credentials: 'include',
-        });
-        if (res.status === 402) {
-          setProState(false, null);
-          openProModal();
-          throw new Error('Pro subscription ($1/month) required to download.');
+        let activeJid = jobId;
+        let retriedRestore = false;
+        const deadline = Date.now() + 180000;
+
+        while (Date.now() < deadline) {
+          const res = await fetch(apiUrl(`/api/jobs/${activeJid}/reels/${index}/prepare-download`), {
+            method: 'POST',
+            credentials: 'include',
+          });
+          if (res.status === 402) {
+            setProState(false, null);
+            openProModal();
+            throw new Error('Pro subscription ($1/month) required to download.');
+          }
+          if (res.status === 404 && !retriedRestore) {
+            retriedRestore = true;
+            const cached = getLocalJobs().find(j => j.id === activeJid);
+            if (cached && cached.url) {
+              const r2 = await fetch(apiUrl('/api/jobs'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                  source_type: 'youtube',
+                  url: cached.url,
+                  target_duration: cached.target_duration || '60',
+                  style: cached.style || 'cleantech',
+                  crop_mode: cached.crop_mode || 'center',
+                  captions_enabled: cached.captions_enabled !== undefined ? Boolean(cached.captions_enabled) : true,
+                }),
+              });
+              if (r2.ok) {
+                const fresh = await r2.json();
+                activeJid = fresh.id;
+                state.activeJobId = fresh.id;
+                upsertLocalJob(fresh);
+                continue;
+              }
+            }
+          }
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || 'Download failed');
+          }
+          const data = await res.json();
+          if (data.status === 'ready') {
+            const dlUrl = apiUrl(data.download_url || `/api/jobs/${activeJid}/reels/${index}/render-download`);
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = `short_${activeJid}_part_${index}.mp4`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast(`Part ${index} downloading!`, 'success');
+            return;
+          }
+          if (data.status === 'error') {
+            throw new Error(data.detail || 'Download failed');
+          }
+          await new Promise(r => setTimeout(r, 2000));
         }
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.detail || 'Download failed');
-        }
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `short_${jobId}_part_${index}.mp4`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast(`Part ${index} downloaded!`, 'success');
+        throw new Error('Download preparation timed out. Please retry.');
       } catch (err) {
         showToast(err.message, 'error');
       } finally {

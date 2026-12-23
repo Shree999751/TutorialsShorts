@@ -62,7 +62,7 @@ def _ensure_cookies_file() -> Optional[Path]:
     return None
 
 
-def _get_ytdlp_cmd(player_clients: Optional[str] = None) -> list[str]:
+def _get_ytdlp_cmd(player_clients: Optional[str] = None, use_cookies: bool = True) -> list[str]:
     import sys
     venv_ytdlp = Path(sys.executable).parent / "yt-dlp.exe"
     if venv_ytdlp.exists():
@@ -81,7 +81,7 @@ def _get_ytdlp_cmd(player_clients: Optional[str] = None) -> list[str]:
     if proxy_url:
         base.extend(["--proxy", proxy_url])
 
-    cookies_file = _ensure_cookies_file()
+    cookies_file = _ensure_cookies_file() if use_cookies else None
     if cookies_file:
         base.extend(["--cookies", str(cookies_file)])
         if player_clients:
@@ -550,9 +550,13 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
         cached = _STREAM_URL_CACHE.get(url)
         if cached and cached[0] > now:
             return cached[1]
-        attempts = [None, "web_safari,mweb", "tv_simply"] if _ensure_cookies_file() else [None, "tv,android", "mweb,ios"]
-        for clients in attempts:
-            g_cmd = _get_ytdlp_cmd(clients) + [
+        attempts = (
+            [(None, True), ("web_safari,mweb", True), ("ios,android_vr", False), ("tv_simply", False)]
+            if _ensure_cookies_file()
+            else [(None, False), ("tv,android", False), ("mweb,ios", False)]
+        )
+        for clients, use_ck in attempts:
+            g_cmd = _get_ytdlp_cmd(clients, use_cookies=use_ck) + [
                 "--no-playlist",
                 "--no-warnings",
                 "-f", "18/best[ext=mp4][height<=720]/best[height<=720]/best",
@@ -589,6 +593,9 @@ async def download_youtube_section(
             tmp_path = dest_path.with_suffix(".tmp.mp4")
             ff_cmd = [
                 "ffmpeg", "-y",
+                "-reconnect", "1",
+                "-reconnect_streamed", "1",
+                "-reconnect_delay_max", "3",
                 "-ss", f"{start:.2f}",
                 "-t", f"{dur:.2f}",
                 "-i", direct_url,
@@ -596,19 +603,26 @@ async def download_youtube_section(
                 "-movflags", "+faststart",
                 str(tmp_path),
             ]
-            fcode, _, _ = await asyncio.wait_for(run_subprocess(ff_cmd), timeout=60)
+            try:
+                fcode, _, _ = await asyncio.wait_for(run_subprocess(ff_cmd), timeout=60)
+            except asyncio.TimeoutError:
+                fcode = 1
             if fcode == 0 and tmp_path.exists() and tmp_path.stat().st_size > 1000:
                 tmp_path.replace(dest_path)
                 return dest_path
             tmp_path.unlink(missing_ok=True)
             _STREAM_URL_CACHE.pop(url, None)
 
-        # Fallback: yt-dlp --download-sections across client fallbacks
+        # Fallback: yt-dlp --download-sections across client & cookie fallbacks
         out_template = str(dest_path.with_suffix(".%(ext)s"))
-        attempts = [None, "web_safari,mweb", "tv_simply"] if _ensure_cookies_file() else [None, "tv,android", "mweb,ios"]
+        attempts = (
+            [(None, True), ("web_safari,mweb", True), ("ios,android_vr", False), ("tv_simply", False)]
+            if _ensure_cookies_file()
+            else [(None, False), ("tv,android", False), ("mweb,ios", False)]
+        )
         last_err = "Timed out"
-        for clients in attempts:
-            cmd = _get_ytdlp_cmd(clients) + [
+        for clients, use_ck in attempts:
+            cmd = _get_ytdlp_cmd(clients, use_cookies=use_ck) + [
                 "--concurrent-fragments", "8",
                 "--http-chunk-size", "10M",
                 "--download-sections", f"*{start:.2f}-{end:.2f}",

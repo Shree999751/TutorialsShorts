@@ -32,6 +32,7 @@ from backend.billing import (
 from backend.job_manager import JobManager
 from backend.processor import (
     SegmentPlan,
+    _ensure_cookies_file,
     check_dependencies,
     detect_thumbnail_crop_x,
     download_youtube_section,
@@ -265,7 +266,7 @@ async def health_check():
     if not hasattr(health_check, "_deps"):
         health_check._deps = check_dependencies()
     deps = health_check._deps
-    cookies_exists = (BASE_DIR / "cookies.txt").exists()
+    cookies_exists = _ensure_cookies_file() is not None
     return {
         "status": "ok" if (deps["ffmpeg"] and deps["yt_dlp"]) else "degraded",
         "dependencies": deps,
@@ -537,6 +538,87 @@ async def stream_clip_reel(job_id: str, index: int):
     )
 
 
+_DOWNLOAD_TASKS: dict[str, asyncio.Task] = {}
+_DOWNLOAD_ERRORS: dict[str, str] = {}
+
+
+async def _prepare_reel_mp4(job: dict, job_id: str, index: int, reel: dict) -> Path:
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    out_mp4 = job_dir / f"reel_{index:02d}.mp4"
+    out_srt = job_dir / f"reel_{index:02d}.srt"
+    if out_mp4.exists() and out_mp4.stat().st_size > 1000:
+        return out_mp4
+    if reel.get("mode") != "embed" or not job.get("url"):
+        raise RuntimeError("Reel file not available")
+
+    clip_path = job_dir / f"clip_{index:02d}.mp4"
+    clip_source = await download_youtube_section(
+        job["url"], float(reel["start"]), float(reel["end"]), clip_path
+    )
+    seg = SegmentPlan(
+        index=index,
+        total=int(reel["total"]),
+        title=reel["title"],
+        start=0.0,
+        duration=float(reel["duration"]),
+        cues=reel.get("cues") or [],
+    )
+    crop_mode = job.get("crop_mode", "center")
+    if crop_mode == "auto" and reel.get("crop_x") is not None:
+        crop_mode = f"manual:{reel['crop_x']}"
+    await render_reel(
+        source_path=clip_source,
+        segment=seg,
+        style=job.get("style", "cleantech"),
+        crop_mode=crop_mode,
+        captions_enabled=bool(job.get("captions_enabled", True)),
+        output_mp4=out_mp4,
+        output_srt=out_srt,
+    )
+    return out_mp4
+
+
+@app.post("/api/jobs/{job_id}/reels/{index}/prepare-download")
+async def prepare_reel_download(job_id: str, index: int, request: Request):
+    _require_pro(request)
+    job = job_manager.get_job(_safe_job_id(job_id))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    reel = next((r for r in job.get("reels", []) if r.get("index") == index), None)
+    if not reel:
+        raise HTTPException(status_code=404, detail="Reel not found")
+
+    key = f"{job_id}:{index}"
+    out_mp4 = JOBS_DIR / job_id / f"reel_{index:02d}.mp4"
+    if out_mp4.exists() and out_mp4.stat().st_size > 1000:
+        _DOWNLOAD_ERRORS.pop(key, None)
+        return {"status": "ready", "download_url": f"/api/jobs/{job_id}/reels/{index}/render-download"}
+
+    if key in _DOWNLOAD_ERRORS:
+        err_msg = _DOWNLOAD_ERRORS.pop(key)
+        return {"status": "error", "detail": err_msg}
+
+    task = _DOWNLOAD_TASKS.get(key)
+    if task is None or task.done():
+        async def _worker() -> None:
+            try:
+                await _prepare_reel_mp4(job, job_id, index, reel)
+            except Exception as exc:
+                err_str = str(exc)
+                if "not a bot" in err_str.lower() or "sign in" in err_str.lower():
+                    _DOWNLOAD_ERRORS[key] = "YouTube requires fresh cookies.txt on this network. Load cookies.txt on the home page and retry."
+                else:
+                    _DOWNLOAD_ERRORS[key] = f"Download failed: {err_str}"
+            finally:
+                _DOWNLOAD_TASKS.pop(key, None)
+
+        _DOWNLOAD_TASKS[key] = asyncio.create_task(_worker())
+
+    return {"status": "preparing"}
+
+
 @app.get("/api/jobs/{job_id}/reels/{index}/render-download")
 async def render_and_download_reel(job_id: str, index: int, request: Request):
     _require_pro(request)
@@ -548,44 +630,16 @@ async def render_and_download_reel(job_id: str, index: int, request: Request):
     if not reel:
         raise HTTPException(status_code=404, detail="Reel not found")
 
-    job_dir = JOBS_DIR / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
-    out_mp4 = job_dir / f"reel_{index:02d}.mp4"
-    out_srt = job_dir / f"reel_{index:02d}.srt"
-
-    if not out_mp4.exists():
-        if reel.get("mode") != "embed" or not job.get("url"):
-            raise HTTPException(status_code=404, detail="Reel file not available")
-        clip_path = job_dir / f"clip_{index:02d}.mp4"
-        try:
-            clip_source = await download_youtube_section(
-                job["url"], float(reel["start"]), float(reel["end"]), clip_path
+    try:
+        out_mp4 = await _prepare_reel_mp4(job, job_id, index, reel)
+    except Exception as exc:
+        err_str = str(exc)
+        if "not a bot" in err_str.lower() or "sign in" in err_str.lower():
+            raise HTTPException(
+                status_code=422,
+                detail="YouTube requires fresh cookies.txt to download MP4s on this network. Load cookies.txt on the home page and retry.",
             )
-            seg = SegmentPlan(
-                index=index,
-                total=int(reel["total"]),
-                title=reel["title"],
-                start=0.0,
-                duration=float(reel["duration"]),
-                cues=reel.get("cues") or [],
-            )
-            await render_reel(
-                source_path=clip_source,
-                segment=seg,
-                style=job.get("style", "cleantech"),
-                crop_mode=job.get("crop_mode", "center"),
-                captions_enabled=bool(job.get("captions_enabled", True)),
-                output_mp4=out_mp4,
-                output_srt=out_srt,
-            )
-        except Exception as exc:
-            err_str = str(exc)
-            if "not a bot" in err_str.lower() or "sign in" in err_str.lower():
-                raise HTTPException(
-                    status_code=422,
-                    detail="YouTube requires cookies.txt to download MP4s on this network. Load cookies.txt on the home page and retry.",
-                )
-            raise HTTPException(status_code=500, detail=f"Download failed: {err_str}")
+        raise HTTPException(status_code=500, detail=f"Download failed: {err_str}")
 
     return FileResponse(
         path=out_mp4,
