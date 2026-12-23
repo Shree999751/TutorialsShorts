@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 from backend.processor import (
     SegmentPlan,
+    detect_thumbnail_crop_x,
     download_youtube_section,
     download_youtube_subtitles,
     download_youtube_video,
@@ -152,6 +153,9 @@ class JobManager:
                 }
                 for seg in segments
             ]
+            auto_crop_x = 50
+            if crop_mode == "auto":
+                auto_crop_x = await detect_thumbnail_crop_x(meta.get("thumbnail") or "", meta.get("title") or "")
             self._update_job(
                 job_id,
                 url=meta["url"],
@@ -159,6 +163,7 @@ class JobManager:
                 uploader=meta["uploader"],
                 thumbnail=meta["thumbnail"],
                 duration=meta["duration"],
+                auto_crop_x=auto_crop_x,
                 reels=embed_reels,
                 status="completed",
                 progress=100,

@@ -33,6 +33,7 @@ from backend.job_manager import JobManager
 from backend.processor import (
     SegmentPlan,
     check_dependencies,
+    detect_thumbnail_crop_x,
     download_youtube_section,
     fetch_youtube_oembed,
     normalize_youtube_url,
@@ -119,7 +120,19 @@ MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_COOKIES_BYTES = 1024 * 1024
 VALID_DURATIONS = {"30", "60", "90", "full"}
 VALID_STYLES = {"minimalist", "hormozi", "cleantech"}
-VALID_CROPS = {"center", "left", "right"}
+VALID_CROPS = {"center", "left", "right", "auto"}
+
+
+def _is_valid_crop_mode(crop_mode: str) -> bool:
+    if crop_mode in VALID_CROPS:
+        return True
+    if crop_mode.startswith("manual:"):
+        try:
+            pct = float(crop_mode.split(":", 1)[1])
+            return 0.0 <= pct <= 100.0
+        except ValueError:
+            return False
+    return False
 
 
 def _safe_job_id(job_id: str) -> str:
@@ -133,7 +146,7 @@ def _validate_options(target_duration: str, style: str, crop_mode: str) -> None:
         raise HTTPException(status_code=400, detail="Invalid target_duration")
     if style not in VALID_STYLES:
         raise HTTPException(status_code=400, detail="Invalid style")
-    if crop_mode not in VALID_CROPS:
+    if not _is_valid_crop_mode(crop_mode):
         raise HTTPException(status_code=400, detail="Invalid crop_mode")
 
 # Migrate existing workspace jobs once so Live Server file-watcher never reloads on writes
@@ -156,6 +169,11 @@ _INDEX_CACHE: tuple[float, str] = (0.0, "")
 
 class InspectRequest(BaseModel):
     url: str
+
+
+class DetectCropRequest(BaseModel):
+    thumbnail: str = ""
+    title: str = ""
 
 
 class CreateJobRequest(BaseModel):
@@ -276,6 +294,14 @@ async def inspect_url(req: InspectRequest):
         return await fetch_youtube_oembed(canonical)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/ai/detect-crop")
+async def ai_detect_crop(req: DetectCropRequest):
+    if not req.thumbnail.startswith(("https://", "http://")):
+        return {"crop_x": 50}
+    crop_x = await detect_thumbnail_crop_x(req.thumbnail, req.title)
+    return {"crop_x": crop_x}
 
 
 @app.post("/api/jobs")

@@ -713,6 +713,158 @@ async def download_youtube_video(
     return video_path, cues
 
 
+async def _extract_rgb_frame(input_arg: str, seek_sec: Optional[float] = None, w: int = 160, h: int = 90) -> bytes:
+    """Extract a tiny raw RGB24 frame via FFmpeg for fast horizontal saliency analysis."""
+    cmd = ["ffmpeg", "-y", "-v", "error"]
+    if seek_sec is not None:
+        cmd.extend(["-ss", f"{max(0.0, seek_sec):.2f}"])
+    cmd.extend([
+        "-i", input_arg,
+        "-frames:v", "1",
+        "-vf", f"scale={w}:{h}:flags=fast_bilinear",
+        "-f", "rawvideo",
+        "-pix_fmt", "rgb24",
+        "pipe:1",
+    ])
+    try:
+        proc = await asyncio.wait_for(
+            asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            ),
+            timeout=10,
+        )
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=10)
+        if proc.returncode == 0 and len(out) == w * h * 3:
+            return out
+    except Exception:
+        pass
+    return b""
+
+
+def _score_rgb_columns(frame_a: bytes, frame_b: bytes = b"", w: int = 160, h: int = 90, focus_hint: str = "balanced") -> float:
+    """Return optimal horizontal crop ratio [0.0..1.0] from skin-tone, motion, and edge energy."""
+    if len(frame_a) != w * h * 3:
+        return 0.5
+    has_b = len(frame_b) == w * h * 3
+    col_scores = [0.0] * w
+    y_start = int(h * 0.10)
+    y_end = int(h * 0.88)
+
+    for y in range(y_start, y_end):
+        row_off = y * w * 3
+        for x in range(1, w - 1):
+            idx = row_off + x * 3
+            r, g, b = frame_a[idx], frame_a[idx + 1], frame_a[idx + 2]
+            # Skin-tone detector (RGB rule) for talking-head / speaker presence
+            skin = 1.0 if (r > 95 and g > 40 and b > 20 and (max(r, g, b) - min(r, g, b)) > 15 and abs(r - g) > 15 and r > g and r > b) else 0.0
+            # Horizontal edge energy for code / slides / UI density
+            pr, pg, pb = frame_a[idx - 3], frame_a[idx - 2], frame_a[idx - 1]
+            edge = (abs(r - pr) + abs(g - pg) + abs(b - pb)) / 765.0
+            motion = 0.0
+            if has_b:
+                motion = (abs(r - frame_b[idx]) + abs(g - frame_b[idx + 1]) + abs(b - frame_b[idx + 2])) / 765.0
+
+            if focus_hint == "speaker":
+                col_scores[x] += skin * 3.0 + motion * 1.6 + edge * 0.4
+            elif focus_hint == "content":
+                col_scores[x] += edge * 2.0 + motion * 1.8 + skin * 0.7
+            else:
+                col_scores[x] += skin * 2.2 + motion * 1.7 + edge * 0.9
+
+    # Sliding 9:16 window width (~31.6% of 16:9 width) to find best framing center
+    win_w = max(16, int(w * (9.0 / 16.0) * (9.0 / 16.0)))
+    half = win_w // 2
+    best_x = w // 2
+    best_sum = -1.0
+    for cx in range(half, w - half + 1):
+        # Slight center prior so empty black margins never beat active center
+        center_prior = 1.0 - 0.12 * abs((cx / w) - 0.5) * 2.0
+        s = sum(col_scores[cx - half:cx + half]) * center_prior
+        if s > best_sum:
+            best_sum = s
+            best_x = cx
+
+    if best_sum <= 0.0:
+        return 0.5
+    # Map window center [half .. w-half] to FFmpeg crop ratio [0.0 .. 1.0]
+    span = max(1, (w - 2 * half))
+    return max(0.0, min(1.0, (best_x - half) / span))
+
+
+async def _groq_crop_bias(text_context: str) -> str:
+    """Use Groq API (when GROQ_API_KEY is configured) to classify speaker vs slides/code focus."""
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key or not text_context.strip():
+        return "balanced"
+
+    def _call() -> str:
+        import urllib.request
+        payload = json.dumps({
+            "model": "openai/gpt-oss-20b",
+            "temperature": 0,
+            "max_tokens": 40,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Classify video segment framing focus as JSON {\"focus\": \"speaker\"|\"content\"|\"balanced\"}. Use \"speaker\" for talking-head/interview/commentary, \"content\" for coding/slides/screen demo.",
+                },
+                {"role": "user", "content": text_context[:500]},
+            ],
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        content = data["choices"][0]["message"]["content"]
+        parsed = json.loads(content)
+        focus = str(parsed.get("focus", "balanced")).lower()
+        return focus if focus in {"speaker", "content", "balanced"} else "balanced"
+
+    try:
+        return await asyncio.to_thread(_call)
+    except Exception:
+        return "balanced"
+
+
+async def detect_subject_crop_x(
+    source_path: Path,
+    start: float,
+    duration: float,
+    cue_text: str = "",
+) -> float:
+    """Detect horizontal crop ratio [0.0..1.0] for AI Auto subject framing."""
+    t1 = start + max(0.2, duration * 0.25)
+    t2 = start + max(0.5, duration * 0.65)
+    frame_a, frame_b, bias = await asyncio.gather(
+        _extract_rgb_frame(str(source_path), t1),
+        _extract_rgb_frame(str(source_path), t2),
+        _groq_crop_bias(cue_text),
+    )
+    return _score_rgb_columns(frame_a, frame_b, focus_hint=bias)
+
+
+async def detect_thumbnail_crop_x(thumbnail_url: str, title: str = "") -> int:
+    """Detect horizontal crop percentage [0..100] from a YouTube thumbnail + title."""
+    if not thumbnail_url:
+        return 50
+    frame_a, bias = await asyncio.gather(
+        _extract_rgb_frame(thumbnail_url, None),
+        _groq_crop_bias(title),
+    )
+    ratio = _score_rgb_columns(frame_a, focus_hint=bias)
+    return int(round(ratio * 100))
+
+
 async def render_reel(
     source_path: Path,
     segment: SegmentPlan,
@@ -726,18 +878,28 @@ async def render_reel(
     ass_path = output_mp4.with_suffix(".ass")
     write_captions(segment, style, ass_path, output_srt)
 
-    # Fit full 16:9 tutorial inside 9:16 (720x1280) on 'center' so slides/code are never cropped
+    crop_ratio: Optional[float] = None
     if crop_mode == "left":
-        vf_parts = [
-            "crop=min(iw\\,ih*9/16):ih:0:0",
-            "scale=720:1280:flags=fast_bilinear",
-        ]
+        crop_ratio = 0.0
     elif crop_mode == "right":
+        crop_ratio = 1.0
+    elif crop_mode.startswith("manual:"):
+        try:
+            pct = float(crop_mode.split(":", 1)[1])
+            crop_ratio = max(0.0, min(1.0, pct / 100.0))
+        except ValueError:
+            crop_ratio = 0.5
+    elif crop_mode == "auto":
+        cue_sample = " ".join(c.get("text", "") for c in segment.cues[:4]) or segment.title
+        crop_ratio = await detect_subject_crop_x(source_path, segment.start, segment.duration, cue_sample)
+
+    if crop_ratio is not None:
         vf_parts = [
-            "crop=min(iw\\,ih*9/16):ih:iw-min(iw\\,ih*9/16):0",
+            f"crop=min(iw\\,ih*9/16):ih:(iw-min(iw\\,ih*9/16))*{crop_ratio:.4f}:0",
             "scale=720:1280:flags=fast_bilinear",
         ]
     else:
+        # Fit full 16:9 tutorial inside 9:16 (720x1280) on 'center' so slides/code are never cropped
         vf_parts = [
             "scale=720:1280:force_original_aspect_ratio=decrease:flags=fast_bilinear",
             "pad=720:1280:(ow-iw)/2:(oh-ih)/2:#020617",

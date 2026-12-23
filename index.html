@@ -1467,6 +1467,117 @@
       object-position: right center;
     }
 
+    .embed-stage.crop-custom iframe {
+      transform: scale(1.24);
+      transform-origin: var(--crop-x, 50%) center;
+    }
+
+    .embed-stage.crop-custom video.clip-video {
+      object-fit: cover;
+      object-position: var(--crop-x, 50%) center;
+    }
+
+    .crop-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ai-crop-note {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-card-inner);
+      color: var(--text-secondary);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .ai-crop-note.visible {
+      display: block;
+    }
+
+    .manual-crop-panel {
+      display: none;
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-card-inner);
+    }
+
+    .manual-crop-panel.visible {
+      display: block;
+    }
+
+    .manual-crop-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .manual-crop-pct {
+      font-family: 'Geist Mono', monospace;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .manual-crop-preview {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0a0a0a;
+      border: 1px solid var(--border-default);
+      cursor: ew-resize;
+      user-select: none;
+      margin-bottom: 10px;
+      touch-action: none;
+    }
+
+    .manual-crop-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.45;
+      display: block;
+      pointer-events: none;
+    }
+
+    .manual-crop-window {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 31.64%;
+      left: 34.18%;
+      border: 2px solid #0070f3;
+      background: rgba(0, 112, 243, 0.14);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .manual-crop-slider {
+      width: 100%;
+      accent-color: #0070f3;
+      cursor: pointer;
+    }
+
+    [data-theme="light"] .ai-crop-note,
+    [data-theme="light"] .manual-crop-panel {
+      background: #f9fafb;
+      border-color: #e5e7eb;
+    }
+
+    [data-theme="light"] .manual-crop-pct {
+      color: #171717;
+    }
+
     .feed-phone[data-style="hormozi"] .feed-pill:first-child {
       background: rgba(250, 204, 21, 0.16);
       border-color: rgba(250, 204, 21, 0.5);
@@ -2459,7 +2570,7 @@
 
         <!-- Crop Focus & Captions -->
         <div class="compact-row">
-          <div>
+          <div style="width: 100%;">
             <div class="section-label">9:16 Crop Focus</div>
             <div class="crop-pills">
               <button type="button" class="pill-btn active" aria-pressed="true" data-crop="center"
@@ -2468,6 +2579,26 @@
                 onclick="selectCrop(this)">Left</button>
               <button type="button" class="pill-btn" aria-pressed="false" data-crop="right"
                 onclick="selectCrop(this)">Right</button>
+              <button type="button" class="pill-btn" aria-pressed="false" data-crop="auto"
+                onclick="selectCrop(this)">AI Auto</button>
+              <button type="button" class="pill-btn" aria-pressed="false" data-crop="manual"
+                onclick="selectCrop(this)">Manual</button>
+            </div>
+            <div class="ai-crop-note" id="ai-crop-note">
+              AI Subject Detection tracks the speaker or active code frame automatically.
+            </div>
+            <div class="manual-crop-panel" id="manual-crop-panel">
+              <div class="manual-crop-head">
+                <span>Drag frame or slider to adjust 9:16 crop</span>
+                <span class="manual-crop-pct" id="manual-crop-pct">50%</span>
+              </div>
+              <div class="manual-crop-preview" id="manual-crop-preview"
+                onpointerdown="startManualCropDrag(event)">
+                <img id="manual-crop-img" alt="Crop frame preview" style="display:none;" />
+                <div class="manual-crop-window" id="manual-crop-window"></div>
+              </div>
+              <input type="range" min="0" max="100" value="50" class="manual-crop-slider" id="manual-crop-slider"
+                oninput="updateManualCrop(this.value)" />
             </div>
           </div>
           <label class="toggle-label">
@@ -2689,6 +2820,8 @@
       duration: '60',
       style: 'cleantech',
       cropMode: 'center',
+      manualCropPct: 50,
+      activeAutoCropX: 50,
       selectedFile: null,
       activeJobId: null,
       eventSource: null,
@@ -2766,6 +2899,60 @@
       btn.classList.add('active');
       btn.setAttribute('aria-pressed', 'true');
       state.cropMode = btn.dataset.crop;
+      const aiNote = document.getElementById('ai-crop-note');
+      const manualPanel = document.getElementById('manual-crop-panel');
+      if (aiNote) aiNote.classList.toggle('visible', state.cropMode === 'auto');
+      if (manualPanel) {
+        manualPanel.classList.toggle('visible', state.cropMode === 'manual');
+        if (state.cropMode === 'manual') syncManualCropPreviewImg();
+      }
+    }
+
+    function syncManualCropPreviewImg() {
+      const thumb = document.getElementById('meta-thumb');
+      const img = document.getElementById('manual-crop-img');
+      if (!img) return;
+      if (thumb && thumb.src && thumb.src.startsWith('http')) {
+        img.src = thumb.src;
+        img.style.display = 'block';
+      } else {
+        img.style.display = 'none';
+      }
+    }
+
+    function updateManualCrop(val) {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
+      state.manualCropPct = pct;
+      const slider = document.getElementById('manual-crop-slider');
+      const label = document.getElementById('manual-crop-pct');
+      const win = document.getElementById('manual-crop-window');
+      if (slider) slider.value = String(pct);
+      if (label) label.textContent = `${pct}%`;
+      if (win) win.style.left = `${(pct / 100) * (100 - 31.64)}%`;
+    }
+
+    function startManualCropDrag(ev) {
+      const box = document.getElementById('manual-crop-preview');
+      if (!box) return;
+      const applyPointer = (clientX) => {
+        const rect = box.getBoundingClientRect();
+        const winW = rect.width * 0.3164;
+        const usable = Math.max(1, rect.width - winW);
+        const pct = ((clientX - rect.left - winW / 2) / usable) * 100;
+        updateManualCrop(pct);
+      };
+      applyPointer(ev.clientX);
+      const onMove = (e) => applyPointer(e.clientX);
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    }
+
+    function effectiveCropMode() {
+      return state.cropMode === 'manual' ? `manual:${state.manualCropPct}` : state.cropMode;
     }
 
     async function pasteFromClipboard() {
@@ -2902,7 +3089,7 @@
           fd.append('file', state.selectedFile);
           fd.append('target_duration', state.duration);
           fd.append('style', state.style);
-          fd.append('crop_mode', state.cropMode);
+          fd.append('crop_mode', effectiveCropMode());
           fd.append('captions_enabled', String(captionsEnabled));
           res = await fetch(apiUrl('/api/upload'), { method: 'POST', credentials: 'include', body: fd });
         } else {
@@ -2915,7 +3102,7 @@
               url: document.getElementById('youtube-url').value.trim(),
               target_duration: state.duration,
               style: state.style,
-              crop_mode: state.cropMode,
+              crop_mode: effectiveCropMode(),
               captions_enabled: captionsEnabled,
             }),
           });
@@ -2928,7 +3115,8 @@
         state.activeDuration = Number(data.duration || 0);
         state.syncedJobId = null;
         state.activeStyle = data.style || state.style;
-        state.activeCrop = data.crop_mode || state.cropMode;
+        state.activeCrop = data.crop_mode || effectiveCropMode();
+        state.activeAutoCropX = data.auto_crop_x ?? 50;
         state.activeCaptions = data.captions_enabled !== undefined ? Boolean(data.captions_enabled) : captionsEnabled;
         openFeedView(data.title || 'Tutorial Reels');
         if (data.status === 'completed' && data.reels && data.reels.length) {
@@ -3920,7 +4108,18 @@
       const isEmbed = reel.mode === 'embed';
       const timeRange = `${fmtSec(reel.start)} - ${fmtSec((reel.start || 0) + (reel.duration || 0))}`;
       const activeStyle = state.activeStyle || state.style || 'cleantech';
-      const activeCrop = state.activeCrop || state.cropMode || 'center';
+      const activeCrop = state.activeCrop || effectiveCropMode() || 'center';
+      let cropClass = `crop-${escapeHtml(activeCrop)}`;
+      let cropStyleAttr = '';
+      if (activeCrop.startsWith('manual:')) {
+        const pct = Math.max(0, Math.min(100, Number(activeCrop.split(':')[1] || 50)));
+        cropClass = 'crop-custom';
+        cropStyleAttr = `style="--crop-x: ${pct}%"`;
+      } else if (activeCrop === 'auto') {
+        const pct = Math.max(0, Math.min(100, Number(state.activeAutoCropX ?? 50)));
+        cropClass = 'crop-custom';
+        cropStyleAttr = `style="--crop-x: ${pct}%"`;
+      }
       const captionsOn = state.activeCaptions !== undefined ? state.activeCaptions : document.getElementById('captions-toggle').checked;
 
       const scroller = document.getElementById('feed-scroller');
@@ -3937,7 +4136,7 @@
           <span class="feed-pill">${timeRange}</span>
         </div>
         ${isEmbed
-          ? `<div class="embed-stage crop-${escapeHtml(activeCrop)}">
+          ? `<div class="embed-stage ${cropClass}" ${cropStyleAttr}>
                <div class="yt-slot" data-job="${state.activeJobId}" data-index="${reel.index}" data-total="${reel.total}" data-vid="${reel.video_id}" data-start="${Math.floor(reel.start)}" data-end="${Math.ceil(reel.start + reel.duration)}"></div>
                <div class="yt-tap-layer" onclick="handleStageTap(this)">
                  <span class="yt-pause-play-btn" aria-hidden="true">
@@ -4119,7 +4318,8 @@
       state.activeDuration = Number(job.duration || 0);
       state.syncedJobId = null;
       state.activeStyle = job.style || state.style;
-      state.activeCrop = job.crop_mode || state.cropMode;
+      state.activeCrop = job.crop_mode || effectiveCropMode();
+      state.activeAutoCropX = job.auto_crop_x ?? 50;
       state.activeCaptions = job.captions_enabled !== undefined ? Boolean(job.captions_enabled) : true;
       document.getElementById('output-title').textContent = job.title || 'Generated Vertical Reels';
       openFeedView(job.title || 'Tutorial Reels');
