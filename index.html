@@ -4123,10 +4123,13 @@
         cropClass = 'is-cropped';
         cropStyleAttr = `style="--crop-x: ${pct}%"`;
       } else if (activeCrop === 'auto') {
-        const pct = Math.max(0, Math.min(100, Number(state.activeAutoCropX ?? 50)));
+        const pct = Math.max(0, Math.min(100, Number(reel.crop_x ?? state.activeAutoCropX ?? 50)));
         cropClass = 'is-cropped';
         cropStyleAttr = `style="--crop-x: ${pct}%"`;
       }
+      const aiBadgeHtml = (activeCrop === 'auto' && reel.crop_reason)
+        ? `<span class="feed-pill" style="background:rgba(0,112,243,0.18);border-color:rgba(0,112,243,0.45);color:#60a5fa;">AI ${Math.round(Number(reel.crop_x ?? state.activeAutoCropX ?? 50))}% · ${escapeHtml(reel.crop_reason)}</span>`
+        : '';
       const captionsOn = state.activeCaptions !== undefined ? state.activeCaptions : document.getElementById('captions-toggle').checked;
 
       const scroller = document.getElementById('feed-scroller');
@@ -4140,6 +4143,7 @@
       <div class="feed-phone ${isEmbed ? 'embed-mode' : ''}" data-style="${escapeHtml(activeStyle)}">
         <div class="feed-overlay-top">
           <span class="feed-pill">PART ${reel.index} / ${reel.total}</span>
+          ${aiBadgeHtml}
           <span class="feed-pill">${timeRange}</span>
         </div>
         ${isEmbed

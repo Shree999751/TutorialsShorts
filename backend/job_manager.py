@@ -17,6 +17,7 @@ from backend.processor import (
     fetch_youtube_oembed,
     inspect_video_file,
     inspect_youtube,
+    plan_auto_crops_for_youtube,
     plan_segments,
     render_reel,
 )
@@ -155,7 +156,12 @@ class JobManager:
             ]
             auto_crop_x = 50
             if crop_mode == "auto":
-                auto_crop_x = await detect_thumbnail_crop_x(meta.get("thumbnail") or "", meta.get("title") or "")
+                planned_crops = await plan_auto_crops_for_youtube(meta["id"], meta.get("title") or "", embed_reels)
+                for r, (cx, reason) in zip(embed_reels, planned_crops):
+                    r["crop_x"] = cx
+                    r["crop_reason"] = reason
+                if planned_crops:
+                    auto_crop_x = planned_crops[0][0]
             self._update_job(
                 job_id,
                 url=meta["url"],

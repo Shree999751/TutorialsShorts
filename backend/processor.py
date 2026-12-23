@@ -743,54 +743,72 @@ async def _extract_rgb_frame(input_arg: str, seek_sec: Optional[float] = None, w
     return b""
 
 
-def _score_rgb_columns(frame_a: bytes, frame_b: bytes = b"", w: int = 160, h: int = 90, focus_hint: str = "balanced") -> float:
-    """Return optimal horizontal crop ratio [0.0..1.0] from skin-tone, motion, and edge energy."""
+def _analyze_rgb_zones(frame_a: bytes, frame_b: bytes = b"", w: int = 160, h: int = 90) -> dict:
+    """Compute 5-zone horizontal skin, motion, and edge telemetry + best crop ratio."""
     if len(frame_a) != w * h * 3:
-        return 0.5
+        return {"zones": [], "best_ratio": 0.5, "dominant": "center"}
     has_b = len(frame_b) == w * h * 3
-    col_scores = [0.0] * w
-    y_start = int(h * 0.10)
-    y_end = int(h * 0.88)
+    y_start, y_end = int(h * 0.08), int(h * 0.90)
+    skin_cols = [0.0] * w
+    edge_cols = [0.0] * w
+    mot_cols = [0.0] * w
 
     for y in range(y_start, y_end):
         row_off = y * w * 3
         for x in range(1, w - 1):
             idx = row_off + x * 3
             r, g, b = frame_a[idx], frame_a[idx + 1], frame_a[idx + 2]
-            # Skin-tone detector (RGB rule) for talking-head / speaker presence
-            skin = 1.0 if (r > 95 and g > 40 and b > 20 and (max(r, g, b) - min(r, g, b)) > 15 and abs(r - g) > 15 and r > g and r > b) else 0.0
-            # Horizontal edge energy for code / slides / UI density
+            if r > 95 and g > 40 and b > 20 and (max(r, g, b) - min(r, g, b)) > 15 and abs(r - g) > 15 and r > g and r > b:
+                skin_cols[x] += 1.0
             pr, pg, pb = frame_a[idx - 3], frame_a[idx - 2], frame_a[idx - 1]
-            edge = (abs(r - pr) + abs(g - pg) + abs(b - pb)) / 765.0
-            motion = 0.0
+            edge_cols[x] += (abs(r - pr) + abs(g - pg) + abs(b - pb)) / 765.0
             if has_b:
-                motion = (abs(r - frame_b[idx]) + abs(g - frame_b[idx + 1]) + abs(b - frame_b[idx + 2])) / 765.0
+                mot_cols[x] += (abs(r - frame_b[idx]) + abs(g - frame_b[idx + 1]) + abs(b - frame_b[idx + 2])) / 765.0
 
-            if focus_hint == "speaker":
-                col_scores[x] += skin * 3.0 + motion * 1.6 + edge * 0.4
-            elif focus_hint == "content":
-                col_scores[x] += edge * 2.0 + motion * 1.8 + skin * 0.7
-            else:
-                col_scores[x] += skin * 2.2 + motion * 1.7 + edge * 0.9
+    zones = []
+    zw = w // 5
+    for zi in range(5):
+        x0, x1 = zi * zw, (zi + 1) * zw if zi < 4 else w
+        area = max(1, (x1 - x0) * (y_end - y_start))
+        zones.append({
+            "pct": zi * 25,  # 0, 25, 50, 75, 100
+            "skin": round(sum(skin_cols[x0:x1]) / area, 3),
+            "edge": round(sum(edge_cols[x0:x1]) / area, 3),
+            "motion": round(sum(mot_cols[x0:x1]) / area, 3),
+        })
 
-    # Sliding 9:16 window width (~31.6% of 16:9 width) to find best framing center
+    # Score columns without center-pull penalty so off-center speakers/code win cleanly
+    col_scores = [skin_cols[x] * 3.2 + mot_cols[x] * 2.0 + edge_cols[x] * 1.1 for x in range(w)]
     win_w = max(16, int(w * (9.0 / 16.0) * (9.0 / 16.0)))
     half = win_w // 2
     best_x = w // 2
     best_sum = -1.0
     for cx in range(half, w - half + 1):
-        # Slight center prior so empty black margins never beat active center
-        center_prior = 1.0 - 0.12 * abs((cx / w) - 0.5) * 2.0
-        s = sum(col_scores[cx - half:cx + half]) * center_prior
+        s = sum(col_scores[cx - half:cx + half])
         if s > best_sum:
             best_sum = s
             best_x = cx
 
-    if best_sum <= 0.0:
+    span = max(1, w - 2 * half)
+    best_ratio = max(0.0, min(1.0, (best_x - half) / span)) if best_sum > 0 else 0.5
+    top_skin = max(zones, key=lambda z: z["skin"])
+    dominant = "speaker" if top_skin["skin"] >= 0.04 else "screen"
+    return {"zones": zones, "best_ratio": best_ratio, "dominant": dominant}
+
+
+def _score_rgb_columns(frame_a: bytes, frame_b: bytes = b"", w: int = 160, h: int = 90, focus_hint: str = "balanced") -> float:
+    """Return optimal horizontal crop ratio [0.0..1.0] from skin-tone, motion, and edge energy."""
+    info = _analyze_rgb_zones(frame_a, frame_b, w, h)
+    if not info["zones"]:
         return 0.5
-    # Map window center [half .. w-half] to FFmpeg crop ratio [0.0 .. 1.0]
-    span = max(1, (w - 2 * half))
-    return max(0.0, min(1.0, (best_x - half) / span))
+    if focus_hint == "speaker":
+        best_z = max(info["zones"], key=lambda z: z["skin"] * 3.0 + z["motion"])
+        if best_z["skin"] >= 0.03:
+            return best_z["pct"] / 100.0
+    elif focus_hint == "content":
+        best_z = max(info["zones"], key=lambda z: z["edge"] * 2.0 + z["motion"] * 1.5)
+        return best_z["pct"] / 100.0
+    return info["best_ratio"]
 
 
 async def _groq_crop_bias(text_context: str) -> str:
@@ -820,6 +838,7 @@ async def _groq_crop_bias(text_context: str) -> str:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
+                "User-Agent": "TutorialShorts/1.0",
             },
             method="POST",
         )
@@ -834,6 +853,103 @@ async def _groq_crop_bias(text_context: str) -> str:
         return await asyncio.to_thread(_call)
     except Exception:
         return "balanced"
+
+
+async def plan_auto_crops_for_youtube(video_id: str, title: str, reels: list[dict]) -> list[tuple[int, str]]:
+    """Sample real YouTube frames (1.jpg, 2.jpg, 3.jpg) and use Groq AI to plan per-reel 9:16 crop_x + reason."""
+    frame_urls = [f"https://i.ytimg.com/vi/{video_id}/{i}.jpg" for i in (1, 2, 3)]
+    frames = await asyncio.gather(*(_extract_rgb_frame(u, None) for u in frame_urls))
+    analyses = [_analyze_rgb_zones(f) for f in frames]
+    valid = [a for a in analyses if a["zones"]]
+
+    fallback_pcts = [int(round(a["best_ratio"] * 100)) for a in analyses]
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+
+    def _fallback_list() -> list[tuple[int, str]]:
+        out: list[tuple[int, str]] = []
+        n = max(1, len(reels))
+        for idx, _ in enumerate(reels):
+            bucket = min(2, int((idx / n) * 3))
+            a = analyses[bucket] if analyses[bucket]["zones"] else (valid[0] if valid else {"best_ratio": 0.5, "dominant": "center"})
+            pct = int(round(a["best_ratio"] * 100))
+            side = "left" if pct < 38 else ("right" if pct > 62 else "center")
+            reason = f"{'Speaker' if a['dominant'] == 'speaker' else 'Focus'} {side}"
+            out.append((pct, reason))
+        return out
+
+    if not api_key or not reels:
+        return _fallback_list()
+
+    sample_reels = [
+        {
+            "i": r["index"],
+            "title": r.get("title", ""),
+            "text": " ".join(c.get("text", "") for c in (r.get("cues") or [])[:2])[:140],
+        }
+        for r in reels[:18]
+    ]
+
+    def _ask_groq() -> list[tuple[int, str]]:
+        import urllib.request
+        prompt_data = {
+            "video_title": title,
+            "frame_telemetry_early_mid_late": [
+                {"slot": i + 1, "best_pct": fallback_pcts[i], "dominant": analyses[i]["dominant"], "zones": analyses[i]["zones"]}
+                for i in range(3) if analyses[i]["zones"]
+            ],
+            "segments": sample_reels,
+        }
+        payload = json.dumps({
+            "model": "openai/gpt-oss-120b",
+            "temperature": 0.2,
+            "max_tokens": 1200,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are an AI 9:16 video reframing director. Given real 5-zone frame telemetry "
+                        "(pct 0=far-left, 50=center, 100=far-right; skin=speaker face, edge=code/slides) "
+                        "and segment transcripts, choose the optimal horizontal crop_x (integer 0-100) and a crisp "
+                        "2-3 word reason for each segment. Return JSON: "
+                        "{\"crops\": [{\"i\": 1, \"crop_x\": 78, \"reason\": \"Speaker on right\"}, ...]}"
+                    ),
+                },
+                {"role": "user", "content": json.dumps(prompt_data)},
+            ],
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "TutorialShorts/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        parsed = json.loads(data["choices"][0]["message"]["content"])
+        crops = parsed.get("crops") or []
+        by_idx = {int(c["i"]): (max(0, min(100, int(c["crop_x"]))), str(c.get("reason") or "AI focus")[:28]) for c in crops if "i" in c and "crop_x" in c}
+        fb = _fallback_list()
+        result: list[tuple[int, str]] = []
+        for pos, r in enumerate(reels):
+            if r["index"] in by_idx:
+                result.append(by_idx[r["index"]])
+            elif by_idx:
+                # Interpolate/reuse nearest analyzed segment decision for later parts
+                nearest = min(by_idx.keys(), key=lambda k: abs(k - r["index"]))
+                result.append(by_idx[nearest])
+            else:
+                result.append(fb[pos])
+        return result
+
+    try:
+        return await asyncio.to_thread(_ask_groq)
+    except Exception:
+        return _fallback_list()
 
 
 async def detect_subject_crop_x(
