@@ -4072,7 +4072,7 @@
           if (data.status === 'error') {
             throw new Error(data.detail || 'Download failed');
           }
-          await new Promise(r => setTimeout(r, 2000));
+          await new Promise(r => setTimeout(r, 700));
         }
         throw new Error('Download preparation timed out. Please retry.');
       } catch (err) {

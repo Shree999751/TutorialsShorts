@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 from backend.processor import (
     SegmentPlan,
+    _resolve_direct_url,
     detect_thumbnail_crop_x,
     download_youtube_section,
     download_youtube_subtitles,
@@ -176,8 +177,12 @@ class JobManager:
                 progress=100,
                 message=f"Ready! {len(embed_reels)} scrollable shorts generated.",
             )
-            if not os.environ.get("RENDER") or (self.jobs_root.parent / "cookies.txt").exists():
+            if not os.environ.get("RENDER") or (self.jobs_root.parent / "cookies.txt").exists() or os.environ.get("YOUTUBE_COOKIES_B64"):
                 async def _prewarm() -> None:
+                    try:
+                        await _resolve_direct_url(meta["url"])
+                    except Exception:
+                        pass
                     sem = asyncio.Semaphore(2)
                     async def _grab(r: dict[str, Any]) -> None:
                         async with sem:

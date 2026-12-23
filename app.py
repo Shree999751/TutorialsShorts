@@ -33,6 +33,7 @@ from backend.job_manager import JobManager
 from backend.processor import (
     SegmentPlan,
     _ensure_cookies_file,
+    _resolve_direct_url,
     check_dependencies,
     detect_thumbnail_crop_x,
     download_youtube_section,
@@ -553,6 +554,36 @@ async def _prepare_reel_mp4(job: dict, job_id: str, index: int, reel: dict) -> P
         raise RuntimeError("Reel file not available")
 
     clip_path = job_dir / f"clip_{index:02d}.mp4"
+    crop_mode = job.get("crop_mode", "center")
+    if crop_mode == "auto" and reel.get("crop_x") is not None:
+        crop_mode = f"manual:{reel['crop_x']}"
+
+    # Fast path: single-pass direct stream cut + 9:16 render when clip isn't cached yet
+    if not clip_path.exists():
+        direct_url = await _resolve_direct_url(job["url"])
+        if direct_url:
+            try:
+                seg_direct = SegmentPlan(
+                    index=index,
+                    total=int(reel["total"]),
+                    title=reel["title"],
+                    start=float(reel["start"]),
+                    duration=float(reel["duration"]),
+                    cues=reel.get("cues") or [],
+                )
+                await render_reel(
+                    source_path=direct_url,  # type: ignore[arg-type]
+                    segment=seg_direct,
+                    style=job.get("style", "cleantech"),
+                    crop_mode=crop_mode,
+                    captions_enabled=bool(job.get("captions_enabled", True)),
+                    output_mp4=out_mp4,
+                    output_srt=out_srt,
+                )
+                return out_mp4
+            except Exception:
+                out_mp4.unlink(missing_ok=True)
+
     clip_source = await download_youtube_section(
         job["url"], float(reel["start"]), float(reel["end"]), clip_path
     )
@@ -564,9 +595,6 @@ async def _prepare_reel_mp4(job: dict, job_id: str, index: int, reel: dict) -> P
         duration=float(reel["duration"]),
         cues=reel.get("cues") or [],
     )
-    crop_mode = job.get("crop_mode", "center")
-    if crop_mode == "auto" and reel.get("crop_x") is not None:
-        crop_mode = f"manual:{reel['crop_x']}"
     await render_reel(
         source_path=clip_source,
         segment=seg,

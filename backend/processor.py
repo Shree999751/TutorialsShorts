@@ -75,7 +75,7 @@ def _get_ytdlp_cmd(player_clients: Optional[str] = None, use_cookies: bool = Tru
     if shutil.which("node"):
         base.extend(["--js-runtimes", "node"])
 
-    base.append("--force-ipv4")
+    base.extend(["--force-ipv4", "--socket-timeout", "8", "--no-check-certificates"])
 
     proxy_url = os.environ.get("YTDLP_PROXY", "").strip()
     if proxy_url:
@@ -551,9 +551,9 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
         if cached and cached[0] > now:
             return cached[1]
         attempts = (
-            [(None, True), ("web_safari,mweb", True), ("ios,android_vr", False), ("tv_simply", False)]
+            [("ios,android_vr", False), (None, True), ("web_safari,mweb", True), ("tv_simply", False)]
             if _ensure_cookies_file()
-            else [(None, False), ("tv,android", False), ("mweb,ios", False)]
+            else [("ios,android_vr", False), ("tv,android", False), ("mweb,ios", False)]
         )
         for clients, use_ck in attempts:
             g_cmd = _get_ytdlp_cmd(clients, use_cookies=use_ck) + [
@@ -616,9 +616,9 @@ async def download_youtube_section(
         # Fallback: yt-dlp --download-sections across client & cookie fallbacks
         out_template = str(dest_path.with_suffix(".%(ext)s"))
         attempts = (
-            [(None, True), ("web_safari,mweb", True), ("ios,android_vr", False), ("tv_simply", False)]
+            [("ios,android_vr", False), (None, True), ("web_safari,mweb", True), ("tv_simply", False)]
             if _ensure_cookies_file()
-            else [(None, False), ("tv,android", False), ("mweb,ios", False)]
+            else [("ios,android_vr", False), ("tv,android", False), ("mweb,ios", False)]
         )
         last_err = "Timed out"
         for clients, use_ck in attempts:
@@ -1101,15 +1101,19 @@ async def render_reel(
 
     vf = ",".join(vf_parts)
 
-    cmd = [
-        "ffmpeg", "-y",
+    src_str = str(source_path)
+    cmd = ["ffmpeg", "-y"]
+    if src_str.startswith(("http://", "https://")):
+        cmd.extend(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "3"])
+    cmd.extend([
         "-ss", str(segment.start),
         "-t", str(segment.duration),
-        "-i", str(source_path),
+        "-i", src_str,
         "-vf", vf,
         "-c:v", "libx264",
         "-preset", "ultrafast",
-        "-crf", "26",
+        "-tune", "zerolatency",
+        "-crf", "28",
         "-threads", "0",
         "-pix_fmt", "yuv420p",
         "-c:a", "aac",
