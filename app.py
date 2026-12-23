@@ -204,6 +204,44 @@ async def serve_favicon():
     )
 
 
+@app.get("/manifest.webmanifest")
+async def serve_manifest():
+    manifest_file = BASE_DIR / "manifest.webmanifest"
+    if not manifest_file.exists():
+        raise HTTPException(status_code=404, detail="manifest.webmanifest not found")
+    return FileResponse(
+        path=manifest_file,
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/sw.js")
+async def serve_sw():
+    sw_file = BASE_DIR / "sw.js"
+    if not sw_file.exists():
+        raise HTTPException(status_code=404, detail="sw.js not found")
+    return FileResponse(
+        path=sw_file,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/icon-192.png")
+@app.get("/icon-512.png")
+async def serve_pwa_icon(request: Request):
+    name = "icon-512.png" if request.url.path.endswith("512.png") else "icon-192.png"
+    icon_file = BASE_DIR / name
+    if not icon_file.exists():
+        raise HTTPException(status_code=404, detail=f"{name} not found")
+    return FileResponse(
+        path=icon_file,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health_check():
     if not hasattr(health_check, "_deps"):

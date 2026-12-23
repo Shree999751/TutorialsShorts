@@ -10,7 +10,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py index.html favicon.svg ./
+COPY app.py index.html favicon.svg manifest.webmanifest sw.js icon-192.png icon-512.png ./
 COPY backend ./backend
 RUN python -m compileall -q app.py backend
 
