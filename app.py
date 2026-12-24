@@ -480,6 +480,9 @@ async def stream_job(job_id: str):
 
 @app.post("/api/jobs/{job_id}/reels/{index}/prefetch")
 async def prefetch_next_reels(job_id: str, index: int):
+    # Avoid firing background yt-dlp bursts on Render shared IPs unless proxied
+    if os.environ.get("RENDER") and not os.environ.get("YTDLP_PROXY"):
+        return {"queued": 0}
     job = job_manager.get_job(_safe_job_id(job_id))
     if not job or not job.get("url"):
         return {"queued": 0}

@@ -177,7 +177,8 @@ class JobManager:
                 progress=100,
                 message=f"Ready! {len(embed_reels)} scrollable shorts generated.",
             )
-            if not os.environ.get("RENDER") or (self.jobs_root.parent / "cookies.txt").exists() or os.environ.get("YOUTUBE_COOKIES_B64"):
+            # Only pre-warm clips locally or when a clean proxy is set; avoid Render IP 429 bursts
+            if not os.environ.get("RENDER") or os.environ.get("YTDLP_PROXY"):
                 async def _prewarm() -> None:
                     try:
                         await _resolve_direct_url(meta["url"])

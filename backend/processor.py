@@ -564,13 +564,15 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
                 url,
             ]
             try:
-                code, out, _ = await asyncio.wait_for(run_subprocess(g_cmd), timeout=20)
+                code, out, err = await asyncio.wait_for(run_subprocess(g_cmd), timeout=20)
             except asyncio.TimeoutError:
                 continue
             direct_urls = [u.strip() for u in out.splitlines() if u.strip()]
             if code == 0 and len(direct_urls) == 1:
-                _STREAM_URL_CACHE[url] = (now + 1200, direct_urls[0])
+                _STREAM_URL_CACHE[url] = (now + 2700, direct_urls[0])
                 return direct_urls[0]
+            if "429" in err or "too many requests" in err.lower():
+                break
     return None
 
 
@@ -644,6 +646,10 @@ async def download_youtube_section(
                 return candidates[0]
             if err:
                 last_err = err
+                if "429" in err or "too many requests" in err.lower():
+                    break
+        if "429" in last_err or "too many requests" in last_err.lower():
+            raise RuntimeError("YouTube rate-limited this server IP (429). Set YTDLP_PROXY in Render env vars to fix permanently.")
         if "not a bot" in last_err.lower() or "sign in" in last_err.lower():
             raise RuntimeError("YouTube requires cookies.txt on this network.")
         raise RuntimeError(f"Section download failed: {last_err[-300:]}")
