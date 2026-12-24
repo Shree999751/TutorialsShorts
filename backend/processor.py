@@ -593,8 +593,11 @@ async def download_youtube_section(
 
         if direct_url:
             tmp_path = dest_path.with_suffix(".tmp.mp4")
-            ff_cmd = [
-                "ffmpeg", "-y",
+            proxy_url = os.environ.get("YTDLP_PROXY", "").strip()
+            ff_cmd = ["ffmpeg", "-y"]
+            if proxy_url.startswith("http://"):
+                ff_cmd.extend(["-http_proxy", proxy_url])
+            ff_cmd.extend([
                 "-reconnect", "1",
                 "-reconnect_streamed", "1",
                 "-reconnect_delay_max", "3",
@@ -604,7 +607,7 @@ async def download_youtube_section(
                 "-c", "copy",
                 "-movflags", "+faststart",
                 str(tmp_path),
-            ]
+            ])
             try:
                 fcode, _, _ = await asyncio.wait_for(run_subprocess(ff_cmd), timeout=60)
             except asyncio.TimeoutError:
@@ -1221,6 +1224,9 @@ async def render_reel(
     src_str = str(source_path)
     cmd = ["ffmpeg", "-y"]
     if src_str.startswith(("http://", "https://")):
+        proxy_url = os.environ.get("YTDLP_PROXY", "").strip()
+        if proxy_url.startswith("http://"):
+            cmd.extend(["-http_proxy", proxy_url])
         cmd.extend(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "3"])
     cmd.extend([
         "-ss", str(segment.start),
