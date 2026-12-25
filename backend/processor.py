@@ -551,7 +551,7 @@ async def _resolve_direct_url(url: str) -> Optional[str]:
         if cached and cached[0] > now:
             return cached[1]
         attempts = (
-            [("ios,android_vr", False), (None, True), ("web_safari,mweb", True), ("tv_simply", False)]
+            [(None, True), ("web_safari,mweb", True), ("ios,android_vr", False), ("tv_simply", False)]
             if _ensure_cookies_file()
             else [("ios,android_vr", False), ("tv,android", False), ("mweb,ios", False)]
         )
@@ -621,7 +621,7 @@ async def download_youtube_section(
         # Fallback: yt-dlp --download-sections across client & cookie fallbacks
         out_template = str(dest_path.with_suffix(".%(ext)s"))
         attempts = (
-            [("ios,android_vr", False), (None, True), ("web_safari,mweb", True), ("tv_simply", False)]
+            [(None, True), ("web_safari,mweb", True), ("ios,android_vr", False), ("tv_simply", False)]
             if _ensure_cookies_file()
             else [("ios,android_vr", False), ("tv,android", False), ("mweb,ios", False)]
         )
